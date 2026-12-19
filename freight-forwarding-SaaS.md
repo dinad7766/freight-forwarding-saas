@@ -6,10 +6,10 @@ This is the working roadmap for the project. Before starting project work, revie
 
 ## Current status
 
-- **Project stage:** Local public microsite, inquiry capture, development-only staff sign-in, site copy editor, publish workflow, and inquiry inbox implemented; customer, shipment, document, and finance work remains.
-- **Repository status:** At the last check, `main` was clean and synced with `origin/main`; the latest commits are `728225c` (staff tools and site publishing) and `0c60fa8` (test suite and documentation).
-- **Implemented slice:** Responsive Next.js public microsite preview, validated inquiry form/API, PostgreSQL persistence, local-only staff login with hashed demo credentials and tenant membership, company-admin site editing with separate draft/published content, and tenant-scoped inquiry viewing/status updates. API unit/end-to-end and web component/page test suites are available through `npm test`. Production OIDC, account administration, image uploads, and production controls are not implemented.
-- **Current database schema:** `public.tenants`, `public.app_users`, `public.memberships`, `public.inquiries`, `public.site_profiles`, and Prisma's `public._prisma_migrations`. The demo `transbest` tenant and local demo admin are seeded; customer, quote, shipment, document, and finance tables do not exist yet.
+- **Project stage:** Local public microsite, inquiry capture, development-only staff sign-in, site copy editor, publish workflow, inquiry inbox, tenant-scoped customers, inquiry linking, and manual quote creation/decision tracking implemented; shipment, document, and finance work remains.
+- **Repository status:** Customer and quote workflows are implemented; shipment conversion is the next development slice.
+- **Implemented slice:** Responsive Next.js public microsite preview, validated inquiry form/API, PostgreSQL persistence, local-only staff login with hashed demo credentials and tenant membership, company-admin site editing with separate draft/published content, tenant-scoped inquiry viewing/status updates, customer creation/listing and inquiry linking, and manual quotes with decision tracking. Production OIDC, account administration, image uploads, and production controls are not implemented.
+- **Current database schema:** `public.tenants`, `public.app_users`, `public.memberships`, `public.inquiries`, `public.customers`, `public.quotes`, `public.quote_lines`, `public.quote_tax_lines`, `public.site_profiles`, and Prisma's `public._prisma_migrations`. Shipment, document, and finance tables do not exist yet.
 - **Database inspection:** Local PostgreSQL can be inspected with `psql` or the PostgreSQL extension in VS Code. Configure `localhost:5432`, database `freight_forwarding_dev`, user `digambardabade`, and the extension's `No Password` authentication; application tables are under `Schemas > public > Tables`.
 - **Responsive status:** The microsite has responsive CSS for narrow/mobile viewports. Browser smoke testing has passed, but physical iOS/Android device testing has not been done.
 - **Initial customer:** Transbest India.
@@ -18,7 +18,7 @@ This is the working roadmap for the project. Before starting project work, revie
 - **Product direction:** Build a multi-tenant SaaS product with an editable public company microsite for each tenant; Transbest India is the first tenant, not a one-off hardcoded deployment.
 - **Technology choices:** Foundation selected and scaffolded with Next.js/React/TypeScript, NestJS/TypeScript, PostgreSQL, Prisma, and npm workspaces. Hosting, identity provider, file storage, and accounting requirements remain open.
 - **Local environment:** Node.js 24.24.0 is installed user-locally; Postgres.app with PostgreSQL 18.7 is installed under the user's Applications folder and running locally. The end-to-end suite uses a separate `freight_forwarding_test` database. Docker is not installed.
-- **Next milestone:** Build the first customer-and-quote workflow: link an inquiry to a tenant customer, create a staff-managed quote with manual line items, and record the customer's decision. Keep automated rate management and shipment conversion out of this slice. Confirm currency, pricing units, quote validity, and terms before implementation. Then add shipment conversion as a follow-up. Finance rules and production identity/hosting/storage need user decisions.
+- **Next milestone:** Convert an accepted quote into a shipment/job, then implement the confirmed ocean workflow. Confirm required shipment, booking, milestone, and document fields before those changes. Finance rules and production identity/hosting/storage need user decisions.
 
 ## Product goal
 
@@ -534,8 +534,10 @@ and historical failure tracking are explicitly deferred backlog items.
 
 ### Phase 3 — Quotes, shipments, tracking, and customer access
 
-- [ ] Create and manage customer and carrier records.
-- [ ] Create quotes and accept or decline them.
+- [x] Create and list tenant-scoped customer records. Editing/deletion and carrier records remain.
+- [x] Link an inquiry to an existing customer or create and link a customer from the inquiry while preserving inquiry history.
+- [x] Create manual quotes and record sent, accepted, or declined status.
+- [x] Calculate quote line totals and manually entered tax rates in the quote currency.
 - [ ] Link quote requests to customers and quotes while preserving inquiry history.
 - [ ] Convert an accepted quote into a shipment/job.
 - [ ] Track shipment parties, references, routing, dates, and customer-visible/internal status milestones.
@@ -548,25 +550,23 @@ and historical failure tracking are explicitly deferred backlog items.
 - [ ] Allocate LCL consolidation costs to customer jobs using the agreed rule and test allocation accuracy.
 - [ ] Upload, view, and organize shipment documents.
 - [ ] Add customer portal access with customer-specific membership and customer-visible milestones.
-- [ ] Test the end-to-end inquiry-to-quote-to-shipment workflow and tenant/customer access boundaries.
+- [x] Test customer and inquiry tenant isolation, manual quote calculations, quote status transitions, and inquiry-history preservation.
+- [ ] Test the end-to-end inquiry-to-quote-to-shipment workflow and customer access boundaries.
 - [ ] Add focused API, UI, and end-to-end tests for customer/quote rules,
       shipment operations, customs responsibility, document visibility, and
       customer-specific tenant authorization.
 
-**Recommended first slice:** Implement tenant-scoped customer records, linking
-an inquiry to an existing or new customer, and staff-created quotes with manual
-line items. Preserve inquiry history and the accepted quote's commercial
-snapshot. Do not build automated rate calculation or quote-to-shipment
-conversion in this slice. Confirm supported currencies, pricing units, quote
-validity, and terms first.
+**Implemented quote slice:** Staff can create quotes from customer-linked
+inquiries with manual description/quantity/unit/unit-price lines, USD or INR
+currency (one currency per quote), a 30-day default validity, and optional
+free-text terms. Staff-entered tax labels and rates calculate independent tax
+amounts from the quote subtotal. This is not an automatic GST/tax rules engine;
+finance staff must confirm applicable rates. Quotes move from draft to sent,
+then accepted or declined. Quote-to-shipment conversion remains a follow-up.
 
-**Required tests for this slice:** Unit-test quote amount validation and
-calculation rules plus allowed status transitions. API end-to-end tests should
-cover customer and quote persistence, staff authorization, tenant isolation
-(including attempts to use another tenant's IDs), inquiry-history preservation,
-and acceptance without losing the quote snapshot. Web tests should cover
-linking/creating a customer from an inquiry and creating a quote through the
-decision flow. Use the isolated `freight_forwarding_test` database.
+**Next tests:** Add shipment-conversion unit/API/UI coverage with tenant
+isolation and preserve the accepted quote snapshot when a shipment is created.
+Use the isolated `freight_forwarding_test` database.
 
 **Exit criteria:** Staff can turn an inquiry into an accepted quote and shipment, manage import/export FCL/LCL bookings and consolidations, track customs responsibility, update milestones, allocate shared charges, and safely share the permitted status and documents with the correct customer.
 
@@ -629,7 +629,7 @@ The MVP is ready for pilot when a tenant administrator can publish and update a 
 ## Open decisions
 
 - Confirmed initial mode/scope: ocean import/export and FCL/LCL; road and air are future extensions.
-- Ocean rate basis, container catalog, lanes, surcharges, minimums, and rounding rules.
+- Automated ocean rate basis, container catalog, lanes, surcharges, minimums, and rounding rules.
 - LCL consolidation booking process, partner workflow, and shared-cost allocation basis.
 - Ocean-specific milestones, cutoffs, required documents, and master/house bill-of-lading practices.
 - Customs/CHA service scope, responsible-party choices, broker details, and charge/document workflow per shipment.
@@ -637,11 +637,12 @@ The MVP is ready for pilot when a tenant administrator can publish and update a 
 - Public microsite fields/template and custom-domain launch policy.
 - Required inquiry and quote-request fields, staff assignment, and response workflow.
 - Customer tracking access model (authenticated portal is the proposal; secure share links remain a later option).
-- Initial geography, currencies, and time zones.
+- Initial operating countries and time zones. The first manual quote form supports USD or INR, one currency per quote.
 - Confirmation of proposed application stack, database, hosting, and file storage.
 - Authentication provider and local development sign-in strategy.
 - Local Docker availability and exact local dependency versions.
 - Exact quote/finance approval thresholds and whether finance preparation and approval must be separate in the first release.
+- Accountant-approved tax applicability/rates for each service and route. Quote tax lines currently use staff-entered labels/rates; automatic GST/tax classification is not implemented.
 - Accounting basis, functional currency, chart of accounts, tax scope, and statutory reporting obligations.
 - Pilot users and measurable success criteria.
 

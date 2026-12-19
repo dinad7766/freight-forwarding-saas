@@ -16,6 +16,7 @@ import type {
   AuthenticatedUser,
 } from '../auth/auth.types.js';
 import { CreateInquiryDto } from './dto/create-inquiry.dto.js';
+import { LinkInquiryCustomerDto } from './dto/link-inquiry-customer.dto.js';
 import { UpdateInquiryStatusDto } from './dto/update-inquiry-status.dto.js';
 import { InquiriesService } from './inquiries.service.js';
 
@@ -48,6 +49,32 @@ export class InquiriesController {
       this.getUser(request).tenant.id,
       inquiryId,
       body.status,
+    );
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('api/staff/inquiries/:inquiryId/customer')
+  createCustomerFromInquiry(
+    @Req() request: AuthenticatedRequest,
+    @Param('inquiryId', ParseUUIDPipe) inquiryId: string,
+  ) {
+    return this.inquiriesService.createCustomerFromInquiry(
+      this.getUser(request).tenant.id,
+      inquiryId,
+    );
+  }
+
+  @UseGuards(AuthGuard)
+  @Patch('api/staff/inquiries/:inquiryId/customer')
+  linkCustomer(
+    @Req() request: AuthenticatedRequest,
+    @Param('inquiryId', ParseUUIDPipe) inquiryId: string,
+    @Body() body: LinkInquiryCustomerDto,
+  ) {
+    return this.inquiriesService.linkCustomer(
+      this.getUser(request).tenant.id,
+      inquiryId,
+      body.customerId,
     );
   }
 

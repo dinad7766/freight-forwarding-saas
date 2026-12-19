@@ -16,10 +16,8 @@ application work completed so far. The general project roadmap is in
   `apps/api/.env`, which is ignored by Git; the shareable template is
   `apps/api/.env.example`.
 - Initial application code was committed as `e2d5ab5`
-  (`Build Transbest microsite foundation`), with setup documentation in
-  `57fe10d`. At the last check, `main` was clean and synced with `origin/main`;
-  the latest commits are `728225c` (staff tools and site publishing) and
-  `0c60fa8` (test suite and documentation).
+  (`Build Transbest microsite foundation`). Tenant-scoped customer records,
+  inquiry linking, and manual quote workflows are implemented.
 - Local smoke checks have confirmed the web app and API respond. If the browser
   reports `ERR_CONNECTION_REFUSED`, start the servers using the commands below.
 
@@ -100,6 +98,15 @@ health response.
   seeded Transbest tenant.
 - A NestJS API with request validation, tenant lookup, and a health endpoint.
 - A local staff dashboard with a tenant-scoped inquiry inbox and status updates.
+- A tenant-scoped customer directory with customer creation and inquiry linking.
+- Staff can create a customer from an inquiry or link an existing customer;
+  original inquiry details remain unchanged.
+- Staff can create manual quotes for linked inquiries in USD or INR, with a
+  30-day default validity, line-item totals, staff-entered tax rates, and
+  sent/accepted/declined statuses. Marking a quote sent does not email it.
+- Quote tax amounts are calculated from the quote subtotal; tax applicability
+  and rates must be confirmed by finance staff. Automatic GST/tax rules are not
+  implemented.
 - A company-admin editor for website copy and services, with private drafts and
   an explicit publish action.
 - The public site reads published content only; saved drafts stay private.
@@ -149,7 +156,10 @@ the list is stale. The application tables are:
 - `tenants` — includes the seeded Transbest tenant.
 - `app_users` — local demo staff account with a one-way password hash.
 - `memberships` — ties a staff user to a tenant and role.
+- `customers` — tenant-scoped customer and primary-contact records.
 - `inquiries` — receives submissions from the local website form.
+- `quotes`, `quote_lines`, and `quote_tax_lines` — customer-linked manual quote
+  snapshots and staff-recorded decisions.
 - `site_profiles` — stores tenant-scoped draft and published website content.
 - `_prisma_migrations` — records applied schema migrations.
 
@@ -182,14 +192,15 @@ iPhone or Android device test has been completed yet.
 - `npm run build` — web and API builds passed.
 - `npm run lint` — both workspaces passed.
 - `npm run test:api:unit` — API unit tests passed.
-- `npm run test:api:e2e` — all 9 API end-to-end tests passed, covering
+- `npm run test:api:e2e` — all 11 API end-to-end tests passed, covering
   sign-in, tenant scoping, draft/publish visibility, role restrictions, and
-  inquiry status updates.
+  inquiry status updates, customer creation/linking, quote totals, and decision
+  transitions.
 - `npm run test:web` — web component and page tests passed, covering public
   published content, inquiry submission, login, inbox status updates, and site
-  publishing.
-- `npm test` — all 19 tests passed across the API unit, API end-to-end, and web
-  suites.
+  publishing, customer creation/linking, and quote creation/decisions.
+- Latest `npm test` run — all 26 tests passed across API unit, API end-to-end,
+  and web suites.
 - `npm run db:migrate` and `npm run db:seed` — applied the migrations and
   seeded the demo tenant, staff account, and starter site profile.
 - `npm audit --omit=dev` — no production dependency advisories reported.
@@ -198,14 +209,11 @@ iPhone or Android device test has been completed yet.
 
 ## What comes next
 
-The next recommended product slice is tenant-scoped customer records and
-staff-created quotes linked to inquiries. Start with manual quote line items,
-not automated rate calculations or shipment conversion. First confirm the
-supported currencies, pricing units, quote validity, and terms in
-[freight-forwarding-SaaS.md](./freight-forwarding-SaaS.md). Add unit tests for
-quote validation/calculation and status transitions; API end-to-end tests for
-persistence, staff permissions, cross-tenant access denial, and preserving
-inquiry history and accepted quote details; and web tests for the staff flow.
+Customer records, inquiry linking, and the first manual quote workflow are
+implemented. Next, convert an accepted quote into a shipment/job, then build
+ocean operations after confirming required fields and workflows in
+[freight-forwarding-SaaS.md](./freight-forwarding-SaaS.md). Add conversion
+tests that preserve the accepted quote snapshot and verify tenant isolation.
 Keep end-to-end data in `freight_forwarding_test`.
 
 Shipment operations follow this slice. LCL allocation, customs responsibility,

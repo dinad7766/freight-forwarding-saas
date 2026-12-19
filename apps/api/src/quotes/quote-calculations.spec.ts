@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { calculateQuoteAmounts } from './quote-calculations.js';
+
+describe('calculateQuoteAmounts', () => {
+  it('calculates line rounding and non-compounding tax amounts exactly', () => {
+    const amounts = calculateQuoteAmounts(
+      [{ description: 'Freight', quantity: 2.5, unit: 'shipment', unitPrice: 100.55 }],
+      [
+        { label: 'Tax A', rate: 5 },
+        { label: 'Tax B', rate: 2.5 },
+      ],
+    );
+
+    expect(amounts.lineTotals[0].toFixed(2)).toBe('251.38');
+    expect(amounts.subtotal.toFixed(2)).toBe('251.38');
+    expect(amounts.taxAmounts.map((amount) => amount.toFixed(2))).toEqual([
+      '12.57',
+      '6.28',
+    ]);
+    expect(amounts.taxTotal.toFixed(2)).toBe('18.85');
+    expect(amounts.total.toFixed(2)).toBe('270.23');
+  });
+
+  it('uses the line subtotal as the total when no tax lines are provided', () => {
+    const amounts = calculateQuoteAmounts(
+      [{ description: 'Freight', quantity: 1, unit: 'shipment', unitPrice: 0 }],
+      [],
+    );
+
+    expect(amounts.taxTotal.toFixed(2)).toBe('0.00');
+    expect(amounts.total.toFixed(2)).toBe('0.00');
+  });
+});

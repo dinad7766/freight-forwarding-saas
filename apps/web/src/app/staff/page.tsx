@@ -120,6 +120,11 @@ export default function StaffHomePage() {
                 <strong>Website inquiries</strong>
                 <small>Review messages and update their status ↗</small>
               </Link>
+              <Link className="staff-tool-link" href="/staff/customers">
+                <span>SALES</span>
+                <strong>Customers</strong>
+                <small>Manage customer records ↗</small>
+              </Link>
               {user.role === "COMPANY_ADMIN" && (
                 <Link className="staff-tool-link" href="/staff/site">
                   <span>PUBLIC WEBSITE</span>
@@ -129,8 +134,8 @@ export default function StaffHomePage() {
               )}
             </div>
             <p className="auth-warning">
-              Shipment operations, customer access, and email notifications are
-              not implemented in this local preview.
+              Shipment operations, customer portal access, and email
+              notifications are not implemented in this local preview.
             </p>
           </>
         ) : (

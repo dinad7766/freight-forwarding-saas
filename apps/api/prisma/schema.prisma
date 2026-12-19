@@ -15,6 +15,8 @@ model Tenant {
   inquiries   Inquiry[]
   memberships Membership[]
   siteProfile SiteProfile?
+  customers   Customer[]
+  quotes      Quote[]
 
   @@map("tenants")
 }
@@ -58,19 +60,106 @@ model Membership {
 }
 
 model Inquiry {
-  id        String        @id @default(uuid()) @db.Uuid
-  tenantId  String        @map("tenant_id") @db.Uuid
-  name      String        @db.VarChar(120)
-  email     String        @db.VarChar(254)
-  company   String?       @db.VarChar(160)
-  service   String?       @db.VarChar(40)
-  message   String        @db.VarChar(4000)
-  status    InquiryStatus @default(NEW)
-  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  id         String        @id @default(uuid()) @db.Uuid
+  tenantId   String        @map("tenant_id") @db.Uuid
+  customerId String?       @map("customer_id") @db.Uuid
+  name       String        @db.VarChar(120)
+  email      String        @db.VarChar(254)
+  company    String?       @db.VarChar(160)
+  service    String?       @db.VarChar(40)
+  message    String        @db.VarChar(4000)
+  status     InquiryStatus @default(NEW)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenant     Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer   Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  quotes     Quote[]
 
   @@index([tenantId, createdAt])
+  @@index([tenantId, customerId])
   @@map("inquiries")
+}
+
+model Customer {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  name        String    @db.VarChar(160)
+  contactName String    @map("contact_name") @db.VarChar(120)
+  email       String    @db.VarChar(254)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  inquiries   Inquiry[]
+  quotes      Quote[]
+
+  @@index([tenantId, name])
+  @@map("customers")
+}
+
+model Quote {
+  id         String         @id @default(uuid()) @db.Uuid
+  tenantId   String         @map("tenant_id") @db.Uuid
+  inquiryId  String         @map("inquiry_id") @db.Uuid
+  customerId String         @map("customer_id") @db.Uuid
+  currency   QuoteCurrency
+  status     QuoteStatus    @default(DRAFT)
+  validUntil DateTime       @map("valid_until") @db.Date
+  terms      String?        @db.VarChar(4000)
+  subtotal   Decimal        @db.Decimal(16, 2)
+  taxTotal   Decimal        @map("tax_total") @db.Decimal(16, 2)
+  total      Decimal        @db.Decimal(16, 2)
+  sentAt     DateTime?      @map("sent_at") @db.Timestamptz(6)
+  decidedAt  DateTime?      @map("decided_at") @db.Timestamptz(6)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  inquiry    Inquiry        @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  customer   Customer       @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  lines      QuoteLine[]
+  taxes      QuoteTaxLine[]
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, inquiryId])
+  @@map("quotes")
+}
+
+model QuoteLine {
+  id          String  @id @default(uuid()) @db.Uuid
+  quoteId     String  @map("quote_id") @db.Uuid
+  description String  @db.VarChar(200)
+  quantity    Decimal @db.Decimal(16, 4)
+  unit        String  @db.VarChar(40)
+  unitPrice   Decimal @map("unit_price") @db.Decimal(16, 2)
+  lineTotal   Decimal @map("line_total") @db.Decimal(16, 2)
+  sortOrder   Int     @map("sort_order")
+  quote       Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId, sortOrder])
+  @@map("quote_lines")
+}
+
+model QuoteTaxLine {
+  id        String  @id @default(uuid()) @db.Uuid
+  quoteId   String  @map("quote_id") @db.Uuid
+  label     String  @db.VarChar(120)
+  rate      Decimal @db.Decimal(7, 4)
+  amount    Decimal @db.Decimal(16, 2)
+  sortOrder Int     @map("sort_order")
+  quote     Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId, sortOrder])
+  @@map("quote_tax_lines")
+}
+
+enum QuoteCurrency {
+  INR
+  USD
+}
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  DECLINED
 }
 
 enum InquiryStatus {

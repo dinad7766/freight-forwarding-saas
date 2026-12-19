@@ -411,6 +411,194 @@ textarea {
   white-space: pre-wrap;
 }
 
+.customer-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.customer-control .status-control {
+  flex: 1;
+  min-width: 190px;
+}
+
+.customer-control button,
+.staff-editor-actions .button-publish {
+  min-height: 42px;
+  padding: 10px 14px;
+}
+
+.customer-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.customer-card {
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: #fbfaf6;
+}
+
+.customer-card h2 {
+  margin: 0 0 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.customer-card p {
+  margin: 0 0 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.customer-card a {
+  color: var(--green);
+  font-size: 12px;
+}
+
+.quote-form {
+  margin-top: 24px;
+}
+
+.quote-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.quote-lines > h2 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.quote-line {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+}
+
+.quote-line legend {
+  padding: 0 6px;
+  color: var(--green);
+  font-size: 12px;
+}
+
+.quote-line-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.quote-line-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #46564f;
+  font-size: 11px;
+}
+
+.quote-line-grid input,
+.quote-form select {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px;
+  border: 1px solid #d5d9d1;
+  background: #fbfaf6;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.quote-line-grid input:focus,
+.quote-form select:focus {
+  outline: 1px solid var(--green);
+}
+
+.quote-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 36px;
+}
+
+.quote-list > h2 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+  font-weight: 400;
+}
+
+.quote-card {
+  padding: 22px;
+  border: 1px solid var(--line);
+  background: #fbfaf6;
+}
+
+.quote-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.quote-card-header h3 {
+  margin: 0 0 5px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+  font-weight: 400;
+}
+
+.quote-card-header p,
+.quote-tax,
+.quote-total,
+.quote-terms {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.quote-card-header p {
+  margin: 0;
+}
+
+.quote-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quote-actions button {
+  min-height: 40px;
+  padding: 8px 12px;
+}
+
+.quote-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 18px;
+  color: #46564f;
+  font-size: 12px;
+}
+
+.quote-tax,
+.quote-total,
+.quote-terms {
+  margin: 8px 0;
+}
+
+.quote-total {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .main-nav .nav-cta {
   padding: 12px 16px;
   border: 1px solid #aeb8b0;
@@ -1143,7 +1331,9 @@ textarea {
 
   .staff-tools,
   .editor-grid,
-  .editor-services {
+  .editor-services,
+  .customer-list,
+  .quote-line-grid {
     grid-template-columns: 1fr;
   }
 

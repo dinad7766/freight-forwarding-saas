@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InquiryStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateInquiryDto } from './dto/create-inquiry.dto.js';
@@ -49,6 +53,7 @@ export class InquiriesService {
         message: true,
         status: true,
         createdAt: true,
+        customer: { select: { id: true, name: true } },
       },
     });
   }
@@ -69,6 +74,94 @@ export class InquiriesService {
     return this.prisma.inquiry.findFirstOrThrow({
       where: { id: inquiryId, tenantId },
       select: { id: true, status: true },
+    });
+  }
+
+  async createCustomerFromInquiry(tenantId: string, inquiryId: string) {
+    return this.prisma.$transaction(async (transaction) => {
+      const inquiry = await transaction.inquiry.findFirst({
+        where: { id: inquiryId, tenantId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          company: true,
+          customer: {
+            select: {
+              id: true,
+              name: true,
+              contactName: true,
+              email: true,
+              createdAt: true,
+            },
+          },
+        },
+      });
+
+      if (!inquiry) {
+        throw new NotFoundException('Inquiry not found');
+      }
+      if (inquiry.customer) {
+        return inquiry.customer;
+      }
+
+      const customer = await transaction.customer.create({
+        data: {
+          tenantId,
+          name: inquiry.company ?? inquiry.name,
+          contactName: inquiry.name,
+          email: inquiry.email,
+        },
+        select: {
+          id: true,
+          name: true,
+          contactName: true,
+          email: true,
+          createdAt: true,
+        },
+      });
+      const linked = await transaction.inquiry.updateMany({
+        where: { id: inquiryId, tenantId, customerId: null },
+        data: { customerId: customer.id },
+      });
+
+      if (linked.count === 0) {
+        throw new ConflictException(
+          'Inquiry was linked to a customer by another request',
+        );
+      }
+      return customer;
+    });
+  }
+
+  async linkCustomer(
+    tenantId: string,
+    inquiryId: string,
+    customerId: string,
+  ) {
+    return this.prisma.$transaction(async (transaction) => {
+      const customer = await transaction.customer.findFirst({
+        where: { id: customerId, tenantId },
+        select: {
+          id: true,
+          name: true,
+          contactName: true,
+          email: true,
+          createdAt: true,
+        },
+      });
+      if (!customer) {
+        throw new NotFoundException('Customer not found');
+      }
+
+      const linked = await transaction.inquiry.updateMany({
+        where: { id: inquiryId, tenantId },
+        data: { customerId },
+      });
+      if (linked.count === 0) {
+        throw new NotFoundException('Inquiry not found');
+      }
+      return customer;
     });
   }
 }

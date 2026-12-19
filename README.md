@@ -58,13 +58,17 @@ privacy controls.
 
 ## Current scope
 
-- At the last check, `main` was clean and synced with `origin/main`; the latest
-  commits are `728225c` (staff tools and site publishing) and `0c60fa8` (test
-  suite and documentation).
+- Customer and quote workflows are implemented, including tenant-scoped
+  customer records, inquiry linking, and manual quote decisions.
 - Public single-tenant microsite preview with a quote-inquiry form.
 - API validation and PostgreSQL persistence for public inquiries.
 - Local-development-only staff sign-in and tenant membership.
 - Tenant-scoped staff inquiry inbox and inquiry status updates.
+- Tenant-scoped customer creation/listing, with inquiries linkable to existing
+  customers or convertible into a customer record.
+- Manual quotes linked to customer inquiries, with USD/INR currency,
+  quantity-based line items, staff-entered tax rates, and sent/accepted/declined
+  status tracking.
 - Company-admin website copy/service editing with draft and publish separation.
 - No analytics dashboard or report graphs are implemented yet.
 - Production identity, image uploads, custom domains, and tenant-admin user
@@ -72,10 +76,10 @@ privacy controls.
 - Replace the clearly labeled demo copy and styling with Transbest-approved
   business information, logo, and photos before publishing.
 
-The recommended next product slice is tenant-scoped customer records and
-staff-created quotes linked to inquiries. Start with manual quote line items;
-confirm currencies, pricing units, validity, and terms first. The roadmap
-describes the focused API, UI, and tenant-isolation tests to add with this work.
+The next product slice is converting an accepted quote into a shipment/job,
+then implementing the confirmed ocean operations workflow. See the roadmap for
+remaining decisions and test expectations. Quote tax lines use staff-entered
+rates and do not automatically determine GST or other statutory tax rules.
 
 ## Test suite
 
