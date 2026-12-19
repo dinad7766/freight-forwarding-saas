@@ -1,48 +1,74 @@
-import InquiryForm from "@/components/inquiry-form";
+"use client";
 
-const services = [
-  {
-    number: "01",
-    title: "Full container loads",
-    description:
-      "A clear, coordinated process for FCL shipments, from booking through destination updates.",
-    label: "FCL",
-  },
-  {
-    number: "02",
-    title: "Less-than-container loads",
-    description:
-      "Flexible LCL options for cargo that does not need a container of its own.",
-    label: "LCL",
-  },
-  {
-    number: "03",
-    title: "Import and export",
-    description:
-      "Ocean freight support for shipments moving in either direction, with the right details up front.",
-    label: "Ocean",
-  },
-];
+import { useEffect, useState } from "react";
+import InquiryForm from "@/components/inquiry-form";
+import { DEMO_SITE_CONTENT, isSiteContent } from "@/lib/site-content";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 export default function Home() {
+  const [content, setContent] = useState(DEMO_SITE_CONTENT);
+  const [usingDemoContent, setUsingDemoContent] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadPublishedContent() {
+      try {
+        const response = await fetch(
+          `${API_URL}/api/public/tenants/transbest/site`,
+          { signal: controller.signal },
+        );
+        if (!response.ok) {
+          return;
+        }
+        const body: unknown = await response.json();
+        if (isSiteContent(body)) {
+          setContent(body);
+          setUsingDemoContent(false);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setUsingDemoContent(true);
+        }
+      }
+    }
+
+    void loadPublishedContent();
+    return () => controller.abort();
+  }, []);
+
+  const services = content.services.map((service, index) => ({
+    ...service,
+    number: String(index + 1).padStart(2, "0"),
+  }));
+
   return (
     <>
       <div className="preview-notice">
         <span className="preview-dot" />
-        Preview website · Demo content pending Transbest approval
+        {usingDemoContent
+          ? "Preview website · Demo content pending Transbest approval"
+          : "Preview website · Published tenant content"}
       </div>
 
       <header className="site-header">
-        <a aria-label="Transbest home" className="brand" href="#home">
+        <a
+          aria-label={`${content.companyName} home`}
+          className="brand"
+          href="#home"
+        >
           <span className="brand-mark">T</span>
           <span className="brand-name">
-            TRANSBEST
-            <small>INDIA · FREIGHT FORWARDING</small>
+            {content.companyName.toUpperCase()}
+            <small>{content.brandSubtitle}</small>
           </span>
         </a>
         <nav aria-label="Main navigation" className="main-nav">
           <a href="#services">Services</a>
           <a href="#approach">Our approach</a>
+          <a className="staff-nav-link" href="/staff/login">
+            Staff login
+          </a>
           <a className="nav-cta" href="#inquiry">
             Request a quote <span aria-hidden="true">↗</span>
           </a>
@@ -53,17 +79,14 @@ export default function Home() {
         <section className="hero">
           <div className="hero-copy">
             <p className="eyebrow">
-              <span /> OCEAN FREIGHT · IMPORT &amp; EXPORT
+              <span /> {content.heroEyebrow}
             </p>
             <h1>
-              Every shipment
+              {content.heroLineOne}
               <br />
-              has a <em>way forward.</em>
+              {content.heroLineTwo} <em>{content.heroHighlight}</em>
             </h1>
-            <p className="hero-description">
-              Ocean freight coordination for businesses moving cargo across
-              borders. Tell us what you are shipping and where it needs to go.
-            </p>
+            <p className="hero-description">{content.heroDescription}</p>
             <div className="hero-actions">
               <a className="button button-dark" href="#inquiry">
                 Start an inquiry <span aria-hidden="true">↗</span>
@@ -72,11 +95,13 @@ export default function Home() {
                 Explore services <span aria-hidden="true">↓</span>
               </a>
             </div>
-            <p className="hero-footnote">
-              A local website preview for Transbest India.
-            </p>
+            <p className="hero-footnote">A local website preview.</p>
           </div>
-          <div aria-label="Illustration of ocean freight containers" className="hero-art" role="img">
+          <div
+            aria-label="Illustration of ocean freight containers"
+            className="hero-art"
+            role="img"
+          >
             <div className="art-sun" />
             <div className="art-water" />
             <div className="art-ship">
@@ -135,13 +160,10 @@ export default function Home() {
         </section>
 
         <section className="approach" id="approach">
-          <div className="approach-index">A BETTER START TO EVERY MOVE</div>
+          <div className="approach-index">{content.approachEyebrow}</div>
           <div className="approach-content">
-            <h2>Good coordination starts with a clear picture.</h2>
-            <p>
-              Origin, destination, cargo type, timing. Give us the essentials
-              and our team can follow up with the right questions.
-            </p>
+            <h2>{content.approachTitle}</h2>
+            <p>{content.approachDescription}</p>
             <a className="button button-light" href="#inquiry">
               Share shipment details <span aria-hidden="true">↗</span>
             </a>
@@ -155,31 +177,43 @@ export default function Home() {
 
         <section className="inquiry-section section-shell" id="inquiry">
           <div className="inquiry-intro">
-            <p className="eyebrow">LET’S GET YOUR SHIPMENT MOVING</p>
-            <h2>Tell us what you have in mind.</h2>
-            <p>
-              Send a few details and we’ll have a starting point for the
-              conversation. This demo form saves locally and does not send an
-              email.
-            </p>
+            <p className="eyebrow">{content.inquiryEyebrow}</p>
+            <h2>{content.inquiryTitle}</h2>
+            <p>{content.inquiryDescription}</p>
             <div className="inquiry-note">
               <span>↗</span>
               Typical details: route, cargo type, volume, and target date.
             </div>
           </div>
-          <InquiryForm />
+          <InquiryForm services={content.services} />
         </section>
       </main>
 
       <footer className="site-footer">
-        <a aria-label="Transbest home" className="brand brand-footer" href="#home">
+        <a
+          aria-label={`${content.companyName} home`}
+          className="brand brand-footer"
+          href="#home"
+        >
           <span className="brand-mark">T</span>
           <span className="brand-name">
-            TRANSBEST
-            <small>INDIA · FREIGHT FORWARDING</small>
+            {content.companyName.toUpperCase()}
+            <small>{content.brandSubtitle}</small>
           </span>
         </a>
-        <p>Demo preview — contact details and company information to be confirmed.</p>
+        <p>{content.footerNote}</p>
+        {(content.contactEmail || content.contactPhone) && (
+          <div className="site-contact">
+            {content.contactEmail && (
+              <a href={`mailto:${content.contactEmail}`}>
+                {content.contactEmail}
+              </a>
+            )}
+            {content.contactPhone && (
+              <a href={`tel:${content.contactPhone}`}>{content.contactPhone}</a>
+            )}
+          </div>
+        )}
         <a href="#home">Back to top ↑</a>
       </footer>
     </>

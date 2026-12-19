@@ -6,10 +6,10 @@ This is the working roadmap for the project. Before starting project work, revie
 
 ## Current status
 
-- **Project stage:** Initial local foundation implemented for the Transbest public website and inquiry capture; the staff editor, operations, and finance remain phased behind requirement validation.
-- **Repository status:** Initial implementation committed as `e2d5ab5` (`Build Transbest microsite foundation`); documentation reflects the current implementation.
-- **Implemented slice:** Responsive Next.js public microsite preview, validated inquiry form/API, PostgreSQL persistence, first migration, and a demo Transbest tenant seed. Authentication/login, staff inbox, content editor, uploads, and production controls are not implemented.
-- **Current database schema:** `public.tenants`, `public.inquiries`, and Prisma's `public._prisma_migrations`. The demo `transbest` tenant is seeded; business tables for users/roles, customers, quotes, shipments, documents, and finance do not exist yet.
+- **Project stage:** Local public microsite, inquiry capture, development-only staff sign-in, site copy editor, publish workflow, and inquiry inbox implemented; customer, shipment, document, and finance work remains.
+- **Repository status:** Website foundation and setup docs are pushed through `57fe10d`. The subsequent staff-authentication, site-editor, and inquiry-inbox work is committed locally but has not been pushed.
+- **Implemented slice:** Responsive Next.js public microsite preview, validated inquiry form/API, PostgreSQL persistence, local-only staff login with hashed demo credentials and tenant membership, company-admin site editing with separate draft/published content, and tenant-scoped inquiry viewing/status updates. Production OIDC, account administration, image uploads, and production controls are not implemented.
+- **Current database schema:** `public.tenants`, `public.app_users`, `public.memberships`, `public.inquiries`, `public.site_profiles`, and Prisma's `public._prisma_migrations`. The demo `transbest` tenant and local demo admin are seeded; customer, quote, shipment, document, and finance tables do not exist yet.
 - **Database inspection:** Local PostgreSQL can be inspected with `psql` or the PostgreSQL extension in VS Code. Configure `localhost:5432`, database `freight_forwarding_dev`, user `digambardabade`, and the extension's `No Password` authentication; application tables are under `Schemas > public > Tables`.
 - **Responsive status:** The microsite has responsive CSS for narrow/mobile viewports. Browser smoke testing has passed, but physical iOS/Android device testing has not been done.
 - **Initial customer:** Transbest India.
@@ -18,7 +18,7 @@ This is the working roadmap for the project. Before starting project work, revie
 - **Product direction:** Build a multi-tenant SaaS product with an editable public company microsite for each tenant; Transbest India is the first tenant, not a one-off hardcoded deployment.
 - **Technology choices:** Foundation selected and scaffolded with Next.js/React/TypeScript, NestJS/TypeScript, PostgreSQL, Prisma, and npm workspaces. Hosting, identity provider, file storage, and accounting requirements remain open.
 - **Local environment:** Node.js 24.24.0 is installed user-locally; Postgres.app with PostgreSQL 18.7 is installed under the user's Applications folder and running locally. Docker is not installed.
-- **Next milestone:** Confirm Transbest's approved website copy, logo, photos, and contact details; then implement the tenant content editor and authenticated staff workflow.
+- **Next milestone:** Confirm the remaining customer/quote workflow requirements, then implement customer and quote workflows before shipment operations. Finance rules and production identity/hosting/storage need user decisions.
 
 ## Product goal
 
@@ -72,22 +72,22 @@ These are recommended defaults for planning, not irreversible decisions. Keep th
 
 ### Technology choices
 
-| Area | Proposed choice | Rationale / notes |
-|---|---|---|
-| Repository structure | One repository using npm workspaces; currently `apps/web` and `apps/api`, with shared packages added when needed | Keeps the frontend and backend independently understandable while making shared types and local setup manageable. |
-| Web application | Next.js, React, and TypeScript | One typed web application for tenant public microsites, staff operations, and customer-facing portal pages. |
-| UI | Tailwind CSS with accessible, purpose-built components | Responsive operations screens, forms, tables, and customer views. |
-| API | NestJS with TypeScript and REST; OpenAPI to be added with the API contracts | Explicit domain modules, validated API contracts, and generated/maintained API documentation. |
-| Database | Managed PostgreSQL | Relational transactions, constraints, reporting queries, and row-level security suit tenant and accounting data. |
-| Tenant database placement | Hybrid: shared PostgreSQL clusters with `tenant_id` and row-level security by default; dedicated databases/clusters for qualifying tenants | Balances operational scale and cost with stronger isolation options. |
-| Data access | Prisma migrations/client with the PostgreSQL driver adapter, and reviewed SQL for complex financial reports | Typed application access; database constraints and SQL remain authoritative for financial invariants and reporting. |
-| Authentication | OpenID Connect identity provider; provider to be selected | Keep sign-in separate from tenant membership and business authorization. Select based on budget, region, and customer requirements. |
-| File storage | S3-compatible object storage, separated into public site assets and private shipment documents | Keep file bytes outside PostgreSQL; authorize private downloads and publish only approved site images. |
-| Background jobs | Add a Redis-backed queue only when needed | Use for notifications, imports, and external integrations; keep simple synchronous flows simple initially. |
-| Testing | TypeScript unit tests, PostgreSQL integration tests, and Playwright end-to-end tests | Cover domain rules, database constraints, tenant isolation, and complete user workflows. |
-| CI and deployment | GitHub Actions; Docker images; managed application/database hosting | Keep builds repeatable. Choose the cloud/region after data-residency, support, and cost requirements are known. |
-| Local development | Node.js 24, npm workspaces, PostgreSQL 18 via Postgres.app | Docker is not currently installed. The initial inquiry slice stores only text in PostgreSQL; local/object file storage is not implemented yet. |
-| Monitoring | Structured logs, error reporting, and uptime/backup monitoring | Exclude credentials and unnecessary personal or shipment data from logs. |
+| Area                      | Proposed choice                                                                                                                            | Rationale / notes                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repository structure      | One repository using npm workspaces; currently `apps/web` and `apps/api`, with shared packages added when needed                           | Keeps the frontend and backend independently understandable while making shared types and local setup manageable.                              |
+| Web application           | Next.js, React, and TypeScript                                                                                                             | One typed web application for tenant public microsites, staff operations, and customer-facing portal pages.                                    |
+| UI                        | Tailwind CSS with accessible, purpose-built components                                                                                     | Responsive operations screens, forms, tables, and customer views.                                                                              |
+| API                       | NestJS with TypeScript and REST; OpenAPI to be added with the API contracts                                                                | Explicit domain modules, validated API contracts, and generated/maintained API documentation.                                                  |
+| Database                  | Managed PostgreSQL                                                                                                                         | Relational transactions, constraints, reporting queries, and row-level security suit tenant and accounting data.                               |
+| Tenant database placement | Hybrid: shared PostgreSQL clusters with `tenant_id` and row-level security by default; dedicated databases/clusters for qualifying tenants | Balances operational scale and cost with stronger isolation options.                                                                           |
+| Data access               | Prisma migrations/client with the PostgreSQL driver adapter, and reviewed SQL for complex financial reports                                | Typed application access; database constraints and SQL remain authoritative for financial invariants and reporting.                            |
+| Authentication            | OpenID Connect identity provider; provider to be selected                                                                                  | Keep sign-in separate from tenant membership and business authorization. Select based on budget, region, and customer requirements.            |
+| File storage              | S3-compatible object storage, separated into public site assets and private shipment documents                                             | Keep file bytes outside PostgreSQL; authorize private downloads and publish only approved site images.                                         |
+| Background jobs           | Add a Redis-backed queue only when needed                                                                                                  | Use for notifications, imports, and external integrations; keep simple synchronous flows simple initially.                                     |
+| Testing                   | TypeScript unit tests, PostgreSQL integration tests, and Playwright end-to-end tests                                                       | Cover domain rules, database constraints, tenant isolation, and complete user workflows.                                                       |
+| CI and deployment         | GitHub Actions; Docker images; managed application/database hosting                                                                        | Keep builds repeatable. Choose the cloud/region after data-residency, support, and cost requirements are known.                                |
+| Local development         | Node.js 24, npm workspaces, PostgreSQL 18 via Postgres.app                                                                                 | Docker is not currently installed. The initial inquiry slice stores only text in PostgreSQL; local/object file storage is not implemented yet. |
+| Monitoring                | Structured logs, error reporting, and uptime/backup monitoring                                                                             | Exclude credentials and unnecessary personal or shipment data from logs.                                                                       |
 
 ### Application boundaries
 
@@ -212,19 +212,19 @@ The shared microsite URL can be available as soon as the tenant is provisioned. 
 
 Use configurable role-based access control (RBAC) within each tenant. Roles are permission bundles, not hard-coded job titles; one user may hold more than one role. Every permission is still constrained by tenant membership and, for customer-portal users, by ownership of the specific customer account.
 
-| Role | Recommended default access |
-|---|---|
-| Platform administrator | Operates the SaaS platform. No routine access to tenant business data; any exceptional support access is time-limited, purpose-limited, and audited. |
-| Company administrator | Manages the forwarding company's users, role assignments, site, domains, and tenant settings. Finance posting/approval permissions remain separately grantable. |
-| MD / executive | Company-wide dashboard, shipment performance, and P&L read access; may approve configured high-impact actions. Does not automatically receive company-administrator or routine data-editing permissions. |
-| Sales | Public inquiries, customer prospects, customer records, and quote preparation/send actions. Internal cost and margin access is separately permissioned. |
-| Operations manager / staff | Assigned shipments, operational parties, routing, milestones, and operational work. No ledger posting by default. |
-| Documentation | Uploads and manages authorized shipment documents and related operational records. Cannot view financial data by default. |
-| Customer support | Customer contact history and customer-visible shipment status/documents. Cannot see internal cost, margin, or ledger data by default. |
-| Finance preparer | Prepares customer invoices, vendor bills, payment records, and journal entries; posting/approval can require another finance role. |
-| Finance approver | Reviews/approves or posts authorized financial transactions and views financial reports. Configure separation of duties and approval thresholds with the customer. |
-| Customer portal administrator / user | Can access only the linked forwarding-company customer account. An administrator may manage users for that customer account; neither role can see other customers' data or internal tenant finance. |
-| Auditor / read-only reviewer (optional) | Read-only access to specifically granted operational or financial reports, with access logged. |
+| Role                                    | Recommended default access                                                                                                                                                                               |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Platform administrator                  | Operates the SaaS platform. No routine access to tenant business data; any exceptional support access is time-limited, purpose-limited, and audited.                                                     |
+| Company administrator                   | Manages the forwarding company's users, role assignments, site, domains, and tenant settings. Finance posting/approval permissions remain separately grantable.                                          |
+| MD / executive                          | Company-wide dashboard, shipment performance, and P&L read access; may approve configured high-impact actions. Does not automatically receive company-administrator or routine data-editing permissions. |
+| Sales                                   | Public inquiries, customer prospects, customer records, and quote preparation/send actions. Internal cost and margin access is separately permissioned.                                                  |
+| Operations manager / staff              | Assigned shipments, operational parties, routing, milestones, and operational work. No ledger posting by default.                                                                                        |
+| Documentation                           | Uploads and manages authorized shipment documents and related operational records. Cannot view financial data by default.                                                                                |
+| Customer support                        | Customer contact history and customer-visible shipment status/documents. Cannot see internal cost, margin, or ledger data by default.                                                                    |
+| Finance preparer                        | Prepares customer invoices, vendor bills, payment records, and journal entries; posting/approval can require another finance role.                                                                       |
+| Finance approver                        | Reviews/approves or posts authorized financial transactions and views financial reports. Configure separation of duties and approval thresholds with the customer.                                       |
+| Customer portal administrator / user    | Can access only the linked forwarding-company customer account. An administrator may manage users for that customer account; neither role can see other customers' data or internal tenant finance.      |
+| Auditor / read-only reviewer (optional) | Read-only access to specifically granted operational or financial reports, with access logged.                                                                                                           |
 
 Implement permissions as explicit capabilities, for example `inquiries.assign`, `quotes.create`, `quotes.approve`, `shipments.update`, `documents.share`, `site.publish`, `finance.prepare`, `finance.post`, `reports.pnl`, and `users.manage`. Do not infer access from a user's display name or job title. Audit role changes, quote approvals, document sharing, and financial posting. Set exact approval limits and whether dual approval is required during Phase 0.
 
@@ -442,10 +442,10 @@ Never accept a tenant ID in a request as proof of tenant access. The API obtains
 The local environment is intended to reproduce the important system boundaries without requiring a public domain or production accounts.
 
 - Run the web app on `http://localhost:3000` and the API on `http://localhost:4000`.
-- Run PostgreSQL locally on `localhost:5432` using Docker Compose when available; until then, use Postgres.app on this Mac. The current migration and seed create the demo Transbest tenant; staff, shipment, quote, customs, and ledger samples will be added with their respective modules.
+- Run PostgreSQL locally on `localhost:5432` using Docker Compose when available; until then, use Postgres.app on this Mac. The migrations and seed create the demo Transbest tenant, local staff membership, and starter site profile; customer, quote, shipment, customs, and ledger data will be added with their respective modules.
 - Add a storage adapter when uploads are implemented: local-only file storage during initial development, then an S3-compatible service such as MinIO locally or managed object storage in production. Keep public site images separate from private shipment documents.
-- Use a development-only sign-in/seed account that is disabled outside local development; production must use the selected OIDC provider. Do not commit credentials or real customer data.
-- Test public pages, inquiry validation and persistence locally. The initial microsite adapts its layout for narrow screens; physical-device and browser/device-matrix checks remain to be done. Staff conversion from inquiry to quote, FCL/LCL booking and consolidation, shared-cost allocation, customs responsibility, quote-to-shipment, authorized tracking, document permissions, and ledger/P&L tests follow as those modules are implemented.
+- A development-only staff sign-in and seeded Transbest company-admin account are implemented. The sign-in endpoint is disabled in production; production identity still requires selecting and integrating an OIDC provider. Keep demo credentials in the ignored `.env` file and never use real customer data.
+- Test public pages, inquiry validation and persistence locally. The current API end-to-end suite covers sign-in, site draft/publish behavior, company-admin authorization, and tenant-scoped inquiry access/status changes. The initial microsite adapts its layout for narrow screens; physical-device and browser/device-matrix checks remain to be done. Staff conversion from inquiry to quote, FCL/LCL booking and consolidation, shared-cost allocation, customs responsibility, quote-to-shipment, authorized tracking, document permissions, and ledger/P&L tests follow as those modules are implemented.
 - Test the default tenant subdomain through a local host mapping only if host-based routing needs validation. Custom-domain DNS and production TLS must be tested in a deployed staging environment, not assumed to work on `localhost`.
 - Provide `.env.example`, migration/seed/reset instructions, and one documented command to start dependencies and the app. Keep local secrets in an ignored `.env` file.
 
@@ -489,7 +489,8 @@ Each release should pass unit and integration tests, tenant-isolation tests, and
 - [x] Scaffold the initial web/API apps and establish local development instructions.
 - [x] Add the initial database migration, demo tenant seed, and focused API tests.
 - [ ] Set up CI and broader automated test coverage.
-- [ ] Implement authentication, organizations, and role-based permissions.
+- [x] Add local-development staff sign-in, tenant membership, and an initial company-admin role.
+- [ ] Select and integrate production OIDC authentication, user administration, and granular role permissions.
 - [ ] Enforce and test tenant isolation.
 - [ ] Add an audit trail for important business changes.
 
@@ -501,12 +502,12 @@ Each release should pass unit and integration tests, tenant-isolation tests, and
 - [x] Build the initial public website preview and inquiry form using clearly marked demo content.
 - [x] Add responsive styling for mobile-sized viewports.
 - [ ] Validate the website on physical iOS and Android devices and the supported browser matrix.
-- [ ] Build a tenant editor for company name, logo, photos, services, and contact details.
-- [ ] Add draft/preview/publish controls and ensure unpublished content is not public.
+- [x] Build a tenant editor for company name, services, copy, and contact details. Logo and photo uploads remain unimplemented.
+- [x] Add draft/publish controls and ensure unpublished content is not public. An in-editor visual preview remains unimplemented.
 - [ ] Allow a tenant to verify and connect a custom domain to its public microsite; retain the platform URL as a fallback.
 - [x] Add a local Transbest general inquiry form and persist validated inquiries for its seeded tenant.
 - [ ] Add quote-request forms and resolve tenants from verified public hosts.
-- [ ] Show inquiries in a tenant-scoped staff inbox and notify assigned staff.
+- [x] Show inquiries in a tenant-scoped staff inbox and allow staff to update inquiry status. Assignment and notifications remain unimplemented.
 - [ ] Add spam controls, rate limits, privacy-conscious field collection, and inquiry status/assignment.
 
 **Exit criteria:** A tenant administrator can publish and update the public microsite, and a visitor's inquiry is saved to the correct tenant and visible to authorized staff.
@@ -600,6 +601,11 @@ The MVP is ready for pilot when a tenant administrator can publish and update a 
 - Accounting basis, functional currency, chart of accounts, tax scope, and statutory reporting obligations.
 - Pilot users and measurable success criteria.
 
-## Approval gate before coding
+## Scope and approval status
 
-The user has approved starting the local foundation and Transbest public website using the proposed stack and hybrid tenant database strategy. Implement this first slice only. Keep ocean booking, shipment operations, customs workflows, and accounting behind the phased roadmap until their remaining business rules are validated.
+The user approved the local foundation and Transbest public website using the
+proposed stack and hybrid tenant database strategy. The local foundation,
+development-only staff authentication, tenant-scoped website editor, and
+inquiry inbox are implemented. Continue with the next roadmap phases; keep
+ocean booking, shipment operations, customs workflows, and accounting behind
+the roadmap until their remaining business rules are validated.

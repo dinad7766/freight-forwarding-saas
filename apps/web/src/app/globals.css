@@ -119,6 +119,298 @@ textarea {
   color: var(--green);
 }
 
+.auth-page {
+  min-height: 100vh;
+  padding: 38px 7%;
+  background:
+    radial-gradient(ellipse at 82% 18%, #e7e9dc 0, transparent 38%),
+    var(--paper);
+}
+
+.auth-panel,
+.staff-panel {
+  width: min(100%, 500px);
+  margin: 11vh auto 0;
+  padding: 42px;
+  border: 1px solid var(--line);
+  background: rgb(255 255 255 / 62%);
+}
+
+.auth-panel h1,
+.staff-panel h1 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 46px;
+  font-weight: 400;
+  letter-spacing: -0.05em;
+}
+
+.auth-description {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.auth-panel .inquiry-form {
+  margin-top: 25px;
+}
+
+.auth-warning {
+  margin: 19px 0 0;
+  color: #78827b;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.staff-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.text-button {
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.staff-tenant {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 26px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: #fbfaf6;
+}
+
+.staff-tenant span,
+.staff-tenant small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.staff-tenant strong {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 23px;
+  font-weight: 400;
+}
+
+.staff-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.staff-tool-link {
+  display: flex;
+  min-height: 135px;
+  flex-direction: column;
+  gap: 9px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: #fbfaf6;
+}
+
+.staff-tool-link > span {
+  color: #65756a;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.staff-tool-link strong {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 21px;
+  font-weight: 400;
+}
+
+.staff-tool-link small {
+  margin-top: auto;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.staff-workspace {
+  min-height: 100vh;
+  padding: 30px 7%;
+  background:
+    radial-gradient(ellipse at 82% 18%, #e7e9dc 0, transparent 38%),
+    var(--paper);
+}
+
+.staff-workspace-panel {
+  width: min(100%, 980px);
+  margin: 55px auto;
+  padding: clamp(24px, 5vw, 48px);
+  border: 1px solid var(--line);
+  background: rgb(255 255 255 / 70%);
+}
+
+.staff-workspace-panel h1 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(38px, 6vw, 56px);
+  font-weight: 400;
+  letter-spacing: -0.05em;
+}
+
+.staff-status {
+  min-height: 22px;
+  margin: 18px 0;
+  color: var(--green);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.staff-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.staff-editor fieldset {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+}
+
+.staff-editor legend {
+  padding: 0 8px;
+  color: var(--green);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 21px;
+}
+
+.editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.staff-editor label,
+.status-control {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #46564f;
+  font-size: 11px;
+}
+
+.staff-editor input,
+.staff-editor textarea,
+.status-control select {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px;
+  border: 1px solid #d5d9d1;
+  border-radius: 0;
+  background: #fbfaf6;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.staff-editor textarea {
+  resize: vertical;
+}
+
+.staff-editor input:focus,
+.staff-editor textarea:focus,
+.status-control select:focus {
+  outline: 1px solid var(--green);
+}
+
+.editor-full {
+  grid-column: 1 / -1;
+}
+
+.editor-services {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.editor-service {
+  display: grid;
+  align-content: start;
+  grid-template-columns: 1fr 2fr;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid var(--line);
+}
+
+.staff-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.button-publish {
+  border: 1px solid var(--green);
+  background: #e7e9dc;
+  color: var(--green);
+  cursor: pointer;
+}
+
+.staff-editor-actions button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.inquiry-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.inquiry-card {
+  padding: 22px;
+  border: 1px solid var(--line);
+  background: #fbfaf6;
+}
+
+.inquiry-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.inquiry-card h2 {
+  margin: 0 0 7px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.inquiry-card-header a {
+  color: var(--green);
+  font-size: 12px;
+}
+
+.status-control {
+  min-width: 140px;
+}
+
+.inquiry-meta {
+  margin: 15px 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.inquiry-message {
+  margin: 0;
+  color: #46564f;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .main-nav .nav-cta {
   padding: 12px 16px;
   border: 1px solid #aeb8b0;
@@ -693,6 +985,14 @@ textarea {
   font-size: 10px;
 }
 
+.site-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--green);
+  font-size: 10px;
+}
+
 @media (max-width: 900px) {
   .site-header {
     padding: 0 5%;
@@ -733,7 +1033,7 @@ textarea {
     gap: 14px;
   }
 
-  .main-nav > a:not(.nav-cta) {
+  .main-nav > a:not(.nav-cta):not(.staff-nav-link) {
     display: none;
   }
 
@@ -819,6 +1119,52 @@ textarea {
     width: 100%;
     margin: 0;
     line-height: 1.6;
+  }
+
+  .site-contact {
+    order: 4;
+    width: 100%;
+  }
+
+  .auth-page {
+    padding: 25px 6%;
+  }
+
+  .auth-panel,
+  .staff-panel,
+  .staff-workspace-panel {
+    margin: 24px auto;
+    padding: 28px 22px;
+  }
+
+  .staff-workspace {
+    padding: 22px 6%;
+  }
+
+  .staff-tools,
+  .editor-grid,
+  .editor-services {
+    grid-template-columns: 1fr;
+  }
+
+  .editor-full {
+    grid-column: auto;
+  }
+
+  .editor-service {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-editor fieldset {
+    padding: 16px;
+  }
+
+  .inquiry-card-header {
+    flex-direction: column;
+  }
+
+  .status-control {
+    width: 100%;
   }
 }
 

@@ -8,13 +8,53 @@ datasource db {
 }
 
 model Tenant {
-  id          String    @id @default(uuid()) @db.Uuid
-  slug        String    @unique @db.VarChar(80)
-  displayName String    @map("display_name") @db.VarChar(160)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  id          String       @id @default(uuid()) @db.Uuid
+  slug        String       @unique @db.VarChar(80)
+  displayName String       @map("display_name") @db.VarChar(160)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   inquiries   Inquiry[]
+  memberships Membership[]
+  siteProfile SiteProfile?
 
   @@map("tenants")
+}
+
+model SiteProfile {
+  tenantId         String    @id @map("tenant_id") @db.Uuid
+  draftContent     Json      @map("draft_content")
+  publishedContent Json?     @map("published_content")
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
+  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("site_profiles")
+}
+
+model AppUser {
+  id           String       @id @default(uuid()) @db.Uuid
+  email        String       @unique @db.VarChar(254)
+  fullName     String       @map("full_name") @db.VarChar(160)
+  passwordHash String       @map("password_hash") @db.VarChar(100)
+  isActive     Boolean      @default(true) @map("is_active")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  memberships  Membership[]
+
+  @@map("app_users")
+}
+
+model Membership {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  tenantId  String         @map("tenant_id") @db.Uuid
+  role      MembershipRole
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      AppUser        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tenantId])
+  @@index([tenantId, role])
+  @@map("memberships")
 }
 
 model Inquiry {
@@ -35,4 +75,20 @@ model Inquiry {
 
 enum InquiryStatus {
   NEW
+  CONTACTED
+  QUALIFIED
+  QUOTED
+  CLOSED
+}
+
+enum MembershipRole {
+  COMPANY_ADMIN
+  MANAGING_DIRECTOR
+  SALES
+  OPERATIONS
+  DOCUMENTATION
+  CUSTOMER_SUPPORT
+  FINANCE_PREPARER
+  FINANCE_APPROVER
+  AUDITOR
 }

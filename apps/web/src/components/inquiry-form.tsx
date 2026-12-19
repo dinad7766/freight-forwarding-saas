@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import type { SiteServiceCard } from "@/lib/site-content";
 
 type SubmissionState =
   | { kind: "idle"; message: string }
@@ -10,7 +11,11 @@ type SubmissionState =
 
 const initialState: SubmissionState = { kind: "idle", message: "" };
 
-export default function InquiryForm() {
+export default function InquiryForm({
+  services,
+}: {
+  services: SiteServiceCard[];
+}) {
   const [state, setState] = useState(initialState);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -95,9 +100,11 @@ export default function InquiryForm() {
           Service
           <select defaultValue="" name="service">
             <option value="">Select a service</option>
-            <option value="FCL">Full container load (FCL)</option>
-            <option value="LCL">Less-than-container load (LCL)</option>
-            <option value="Ocean freight">Ocean freight — not sure yet</option>
+            {services.map((service) => (
+              <option key={service.label} value={service.label}>
+                {service.title} ({service.label})
+              </option>
+            ))}
           </select>
         </label>
       </div>

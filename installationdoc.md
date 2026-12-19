@@ -16,11 +16,11 @@ application work completed so far. The general project roadmap is in
   `apps/api/.env`, which is ignored by Git; the shareable template is
   `apps/api/.env.example`.
 - Initial application code was committed as `e2d5ab5`
-  (`Build Transbest microsite foundation`); documentation tracks the current
-  setup and feature status.
-- The web and API development servers are currently running. If this setup is
-  reopened later and the browser reports `ERR_CONNECTION_REFUSED`, start them
-  using the commands below.
+  (`Build Transbest microsite foundation`), with setup documentation pushed in
+  `57fe10d`. Staff authentication, site editing, and the inquiry inbox have
+  since been committed locally; that commit has not been pushed.
+- Local smoke checks have confirmed the web app and API respond. If the browser
+  reports `ERR_CONNECTION_REFUSED`, start the servers using the commands below.
 
 ## Make the local tools available
 
@@ -48,12 +48,16 @@ Create the local database if it does not already exist:
 createdb freight_forwarding_dev
 ```
 
-Copy the environment template and replace `YOUR_MACOS_USERNAME` with the
-username used by your local PostgreSQL server:
+Copy the environment template:
 
 ```sh
 cp apps/api/.env.example apps/api/.env
 ```
+
+In `apps/api/.env`, replace `YOUR_MACOS_USERNAME`, set `AUTH_JWT_SECRET` to a
+random value of at least 32 characters, and set a unique
+`DEMO_ADMIN_PASSWORD` of at least 12 characters. This seed password is for the
+local demo account only; do not reuse it for another service.
 
 Then apply the migrations and seed the demo tenant:
 
@@ -93,16 +97,36 @@ health response.
 - An inquiry form that validates input and saves it to PostgreSQL for the
   seeded Transbest tenant.
 - A NestJS API with request validation, tenant lookup, and a health endpoint.
+- A local staff dashboard with a tenant-scoped inquiry inbox and status updates.
+- A company-admin editor for website copy and services, with private drafts and
+  an explicit publish action.
+- The public site reads published content only; saved drafts stay private.
+- Inquiry status options are `NEW`, `CONTACTED`, `QUALIFIED`, `QUOTED`, and
+  `CLOSED`. Assignment and email notifications are not implemented.
 - A Prisma schema, initial migration, local seed command, and npm workspace
   scripts.
 
 The website's company details and artwork are demo placeholders. The inquiry
 form stores submissions locally and does not send email. Use test information
-only; this demo does not yet have authentication, a staff inbox, rate limiting,
-or production privacy controls.
+only; the public form has no rate limiting or production privacy controls.
 
-There is no application login or staff password yet. This is a public website
-preview, not the staff dashboard.
+There is a local-development-only staff sign-in preview at
+[http://localhost:3000/staff/login](http://localhost:3000/staff/login). The demo
+administrator email is `admin@transbest.local`; its randomly generated
+password is stored in the ignored `apps/api/.env` file as
+`DEMO_ADMIN_PASSWORD`. Keep it local and do not commit or reuse it elsewhere.
+To display it in a terminal, run `grep '^DEMO_ADMIN_PASSWORD=' apps/api/.env`
+from the repository root and copy only the value inside the quotes.
+To reset the demo password, set a new `DEMO_ADMIN_PASSWORD` in that file and
+run `npm run db:seed`; this re-hashes the configured password.
+
+After sign-in, `/staff` displays the signed-in user and active tenant and links
+to `/staff/inquiries`. Company administrators can also edit site copy at
+`/staff/site`; drafts do not affect the public website until explicitly
+published. The development login endpoint is disabled when the API runs with
+`NODE_ENV=production`; production OIDC authentication has not been selected or
+configured. Image uploads, visual preview, inquiry assignment, and email
+notifications are not implemented.
 
 ## Browse the database in VS Code
 
@@ -121,7 +145,10 @@ Expand `public > Tables`, not the `System` schema. Refresh the Tables node if
 the list is stale. The application tables are:
 
 - `tenants` — includes the seeded Transbest tenant.
+- `app_users` — local demo staff account with a one-way password hash.
+- `memberships` — ties a staff user to a tenant and role.
 - `inquiries` — receives submissions from the local website form.
+- `site_profiles` — stores tenant-scoped draft and published website content.
 - `_prisma_migrations` — records applied schema migrations.
 
 The `information_schema` and `System` entries are PostgreSQL metadata, not
@@ -139,8 +166,8 @@ In a `psql` terminal, list application tables with:
 \dt public.*
 ```
 
-The tenant website editor, logo/photo uploads, publication workflow, customer
-portal, shipment operations, and finance features have not been implemented.
+Logo/photo uploads, custom domains, customer portal, shipment operations, and
+finance features have not been implemented.
 Confirm Transbest-approved copy, logo, photos, and contact details before
 publishing or presenting this as the company's live website.
 
@@ -153,11 +180,23 @@ iPhone or Android device test has been completed yet.
 - `npm run build` — web and API builds passed.
 - `npm run lint` — both workspaces passed.
 - `npm test` — API unit test passed.
-- `npm run test:e2e --workspace @transbest/api` — four API end-to-end tests
-  passed against local PostgreSQL.
+- `npm run test:e2e --workspace @transbest/api` — all 9 API end-to-end tests
+  passed, covering sign-in, tenant scoping, draft/publish visibility, role
+  restrictions, and inquiry status updates.
+- `npm run db:migrate` and `npm run db:seed` — applied the migrations and
+  seeded the demo tenant, staff account, and starter site profile.
 - `npm audit --omit=dev` — no production dependency advisories reported.
 - Browser smoke test — submitted an inquiry and confirmed it was saved; test
   rows were removed afterward.
+
+## What comes next
+
+The next product milestone is customer and quote workflows, followed by
+shipment operations. Before implementing those, confirm the open business rules
+in [freight-forwarding-SaaS.md](./freight-forwarding-SaaS.md), especially quote
+lanes/pricing, LCL allocation, customs responsibility, milestones/documents,
+and accounting requirements. Production OIDC, hosting, file storage, and
+public-form abuse controls also remain undecided or incomplete.
 
 ## Troubleshooting
 
