@@ -558,7 +558,7 @@ and historical failure tracking are explicitly deferred backlog items.
 - [x] Create and list tenant-scoped customer records. Editing/deletion and carrier records remain.
 - [x] Link an inquiry to an existing customer or create and link a customer from the inquiry while preserving inquiry history.
 - [x] Create manual quotes and quotes from provider offers; preview customer email, mark sent in demo mode without delivery, or send via configured SMTP.
-- [x] Keep Send email disabled until SMTP is configured; allow a demo-sent quote to be delivered later, and preserve its status if delivery fails.
+- [x] Keep Send email visible when SMTP is missing; clearly report that no email was sent, allow a demo-sent quote to be delivered later, and preserve its status if delivery fails.
 - [x] Compare tenant-scoped provider offers and calculate sell prices using a percentage markup on the selected buy cost.
 - [x] Keep provider names, buy costs, and markup internal; retain the selected offer and buy-side snapshot for staff.
 - [x] Validate email preview, demo-sent tracking without SMTP delivery, SMTP success/failure, markup arithmetic, and customer-email buy-side privacy.

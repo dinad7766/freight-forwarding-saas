@@ -1012,6 +1012,34 @@ describe('API (e2e)', () => {
         .post(`/api/staff/quotes/${demoQuote.body.id}/send`)
         .expect(201);
       expect(smtpSendMock).toHaveBeenCalledTimes(3);
+
+      const acceptedDemoQuote = await agent
+        .post(`/api/staff/inquiries/${inquiry.id}/quotes/from-provider-offer`)
+        .send({
+          providerOfferId: firstOffer.body.id,
+          description: 'Accepted demo freight service',
+          markupPercent: 10,
+        })
+        .expect(201);
+      createdQuoteIds.push(acceptedDemoQuote.body.id);
+      await agent
+        .post(`/api/staff/quotes/${acceptedDemoQuote.body.id}/send-demo`)
+        .expect(201);
+      await agent
+        .patch(`/api/staff/quotes/${acceptedDemoQuote.body.id}/status`)
+        .send({ status: 'ACCEPTED' })
+        .expect(200);
+      await agent
+        .get(`/api/staff/quotes/${acceptedDemoQuote.body.id}/email-preview`)
+        .expect(200);
+      await agent
+        .post(`/api/staff/quotes/${acceptedDemoQuote.body.id}/send`)
+        .expect(201)
+        .expect(({ body }) => {
+          expect(body.status).toBe('ACCEPTED');
+          expect(body.deliveryMode).toBe('SMTP');
+        });
+      expect(smtpSendMock).toHaveBeenCalledTimes(4);
   });
 
   it('does not allow non-admin members to edit or publish site content', async () => {

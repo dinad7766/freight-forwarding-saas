@@ -184,7 +184,13 @@ describe("staff inquiry quotes", () => {
     expect(preview).toHaveTextContent(
       "SMTP is not configured. Configure it to enable email delivery.",
     );
-    expect(screen.getByRole("button", { name: "Send email" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send email" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Send email" }));
+    expect(
+      await screen.findByText(
+        "SMTP is not configured. No email was sent; configure SMTP to enable delivery.",
+      ),
+    ).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Mark sent (demo only)" }),
     );
@@ -202,13 +208,26 @@ describe("staff inquiry quotes", () => {
     expect(sentPreview).toHaveTextContent(
       "Demo only — this message was not delivered. Configure SMTP to enable Send email.",
     );
-    expect(screen.getByRole("button", { name: "Send email" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send email" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Send email" }));
+    expect(
+      await screen.findByText(
+        "SMTP is not configured. No email was sent; configure SMTP to enable delivery.",
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Mark sent (demo only)" }),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close preview" }));
     fireEvent.click(screen.getByRole("button", { name: "Record accepted" }));
     expect(await screen.findByText(/ACCEPTED · Valid until/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "View email message" }));
+    const acceptedPreview = await screen.findByRole("region", {
+      name: "Customer email preview",
+    });
+    expect(acceptedPreview).toHaveTextContent("Dear Alex Customer,");
+    expect(screen.getByRole("button", { name: "Send email" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Close preview" }));
     fireEvent.click(
       await screen.findByRole("button", { name: "Create shipment/job" }),
     );
@@ -224,7 +243,7 @@ describe("staff inquiry quotes", () => {
       expect.stringContaining("/api/staff/quotes/quote-id/shipment"),
       expect.objectContaining({ method: "POST" }),
     );
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(9));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(10));
   });
 
   it("compares provider offers and creates and emails a marked-up quote", async () => {

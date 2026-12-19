@@ -76,9 +76,10 @@ privacy controls.
   percentage markup, preview the customer email, and mark quotes sent in demo
   mode without delivering mail. With SMTP configured, staff can send the
   previewed quote to the customer. Provider buy costs and markup stay internal;
-  the Send email button stays disabled until SMTP is configured. A demo-sent
-  quote can still be delivered later; successful delivery updates its delivery
-  mode, while a failed attempt preserves its existing status.
+  the Send email action stays visible, reports that no email was sent when SMTP
+  is missing, and delivers only when SMTP is configured. A demo-sent quote can
+  still be delivered later; successful delivery updates its delivery mode,
+  while a failed attempt preserves its existing status.
 - Tenant-scoped shipment jobs created from accepted quotes; each quote can be
   converted once, and its original commercial details remain linked.
 - Company-admin website copy/service editing with draft and publish separation.

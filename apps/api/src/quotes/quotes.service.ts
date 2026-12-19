@@ -279,9 +279,14 @@ export class QuotesService {
           throw new NotFoundException('Quote not found');
         }
         const wasMarkedSentForDemo =
-          quote.status === QuoteStatus.SENT &&
-          quote.deliveryMode === QuoteDeliveryMode.DEMO;
-        if (quote.status === QuoteStatus.SENT && !wasMarkedSentForDemo) {
+          quote.deliveryMode === QuoteDeliveryMode.DEMO &&
+          (quote.status === QuoteStatus.SENT ||
+            quote.status === QuoteStatus.ACCEPTED);
+        if (
+          (quote.status === QuoteStatus.SENT ||
+            quote.status === QuoteStatus.ACCEPTED) &&
+          quote.deliveryMode !== QuoteDeliveryMode.DEMO
+        ) {
           return transaction.quote.findFirstOrThrow({
             where: { id: quoteId, tenantId },
             select: QUOTE_SELECT,
@@ -301,7 +306,10 @@ export class QuotesService {
         return transaction.quote.update({
           where: { id: quoteId },
           data: {
-            status: QuoteStatus.SENT,
+            status:
+              quote.status === QuoteStatus.DRAFT
+                ? QuoteStatus.SENT
+                : quote.status,
             deliveryMode: QuoteDeliveryMode.SMTP,
             sentAt: new Date(),
           },
@@ -322,9 +330,12 @@ export class QuotesService {
     }
     if (
       quote.status !== QuoteStatus.DRAFT &&
-      quote.status !== QuoteStatus.SENT
+      quote.status !== QuoteStatus.SENT &&
+      quote.status !== QuoteStatus.ACCEPTED
     ) {
-      throw new BadRequestException('Only draft or sent quotes can be previewed');
+      throw new BadRequestException(
+        'Only draft, sent, or accepted quotes can be previewed',
+      );
     }
     if (
       quote.status === QuoteStatus.DRAFT &&

@@ -119,10 +119,11 @@ health response.
 - Staff can also create manual quotes in USD or INR, with line-item totals,
   staff-entered tax rates, and a 30-day default validity. Draft quotes show an
   email preview before staff can mark them sent in demo mode or send via
-  configured SMTP. The Send email button is disabled until SMTP is configured.
-  Demo mode does not deliver email; a demo-sent quote can be emailed later after
-  SMTP is configured. Delivery failures preserve the quote's existing status.
-  Customer emails contain sell pricing, not provider names, buy costs, or markup.
+  configured SMTP. The Send email action stays visible and reports that no
+  email was sent when SMTP is not configured. Demo mode does not deliver email;
+  a demo-sent quote can be emailed later after SMTP is configured. Delivery
+  failures preserve the quote's existing status. Customer emails contain sell
+  pricing, not provider names, buy costs, or markup.
 - Quote tax amounts are calculated from the quote subtotal; tax applicability
   and rates must be confirmed by finance staff. Automatic GST/tax rules are not
   implemented.

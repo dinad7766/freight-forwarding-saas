@@ -570,6 +570,12 @@ export default function StaffInquiryQuotesPage({
     if (!emailPreview) {
       return;
     }
+    if (!emailPreview.smtpConfigured) {
+      setMessage(
+        "SMTP is not configured. No email was sent; configure SMTP to enable delivery.",
+      );
+      return;
+    }
     setBusy(true);
     try {
       const response = await fetch(
@@ -1139,7 +1145,9 @@ export default function StaffInquiryQuotesPage({
                     </p>
                   </div>
                   <div className="quote-actions">
-                    {(quote.status === "DRAFT" || quote.status === "SENT") && (
+                    {(quote.status === "DRAFT" ||
+                      quote.status === "SENT" ||
+                      quote.status === "ACCEPTED") && (
                       <button
                         className="button-publish"
                         disabled={busy}
@@ -1208,7 +1216,8 @@ export default function StaffInquiryQuotesPage({
                     </p>
                     <pre>{emailPreview.text}</pre>
                     <p className="quote-terms">
-                      {quote.status === "SENT"
+                      {quote.status === "SENT" ||
+                      quote.status === "ACCEPTED"
                         ? quote.deliveryMode === "DEMO"
                           ? emailPreview.smtpConfigured
                             ? "Demo only — this message was not delivered. Send it via SMTP when ready."
@@ -1228,11 +1237,12 @@ export default function StaffInquiryQuotesPage({
                         Close preview
                       </button>
                       {(quote.status === "DRAFT" ||
-                        (quote.status === "SENT" &&
+                        ((quote.status === "SENT" ||
+                          quote.status === "ACCEPTED") &&
                           quote.deliveryMode === "DEMO")) && (
                         <button
                           className="button-publish"
-                          disabled={busy || !emailPreview.smtpConfigured}
+                          disabled={busy}
                           onClick={() => void sendQuoteByEmail()}
                           type="button"
                         >
