@@ -20,6 +20,14 @@ This is the working roadmap for the project. Before starting project work, revie
 - **Local environment:** Node.js 24.24.0 is installed user-locally; Postgres.app with PostgreSQL 18.7 is installed under the user's Applications folder and running locally. The end-to-end suite uses a separate `freight_forwarding_test` database. Docker is not installed.
 - **Next milestone:** Confirm the first-release ocean operating details, then implement shipment parties/cargo, FCL and LCL bookings/consolidations, customs responsibility, milestones, and private documents. Customer portal and finance follow after visibility and accounting rules are agreed; production identity, hosting/storage, public-form abuse controls, SMTP verification, CI, monitoring, and backups remain launch-readiness work.
 
+## Start here next session
+
+Begin with item 1 in [Next-development handoff](#next-development-handoff):
+confirm the ocean workflow with Transbest before adding schema or UI fields.
+Keep SMTP disabled until local credentials and a real test recipient are
+configured. The latest browser walkthrough reached quote preview, demo-send,
+acceptance, and shipment creation; no email was delivered.
+
 ## Next-development handoff
 
 Use this order for the next development session:
@@ -558,7 +566,7 @@ and historical failure tracking are explicitly deferred backlog items.
 - [x] Create and list tenant-scoped customer records. Editing/deletion and carrier records remain.
 - [x] Link an inquiry to an existing customer or create and link a customer from the inquiry while preserving inquiry history.
 - [x] Create manual quotes and quotes from provider offers; preview customer email, mark sent in demo mode without delivery, or send via configured SMTP.
-- [x] Keep Send email visible when SMTP is missing; clearly report that no email was sent, allow a demo-sent quote to be delivered later, and preserve its status if delivery fails.
+- [x] Keep Send email visible when SMTP is missing; clearly report that no email was sent, allow a demo-sent quote (including a demo-accepted quote) to be delivered later, and preserve its status if delivery fails.
 - [x] Compare tenant-scoped provider offers and calculate sell prices using a percentage markup on the selected buy cost.
 - [x] Keep provider names, buy costs, and markup internal; retain the selected offer and buy-side snapshot for staff.
 - [x] Validate email preview, demo-sent tracking without SMTP delivery, SMTP success/failure, markup arithmetic, and customer-email buy-side privacy.
@@ -592,9 +600,11 @@ and mark a quote sent in demo mode without sending mail; the quote records that
 it was not delivered. When SMTP is configured, staff can send the previewed
 sell-side message. Provider name, buy cost, and markup are excluded from the
 email. Manual quotes support USD or INR, line-item totals, a 30-day default
-validity, and optional terms. Send email is disabled until SMTP is configured;
-a quote marked sent for the demo can still be delivered later, and failed
-delivery preserves its existing status. Staff-entered tax labels and rates calculate tax
+validity, and optional terms. Send email stays visible without SMTP and clearly
+reports that no email was sent; a quote marked sent for the demo can still be
+delivered later, including after demo acceptance. Successful delivery updates
+the delivery mode, and failed delivery preserves the existing status.
+Staff-entered tax labels and rates calculate tax
 on the quote subtotal; this is not an automatic GST/tax rules engine, so
 finance staff must confirm rates. Emailed or explicitly demo-marked quotes can
 be recorded accepted or declined. A staff member can convert an accepted quote

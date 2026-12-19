@@ -4,6 +4,9 @@ Status as of 19 December 2026. This document records the local setup and
 application work completed so far. The general project roadmap is in
 [freight-forwarding-SaaS.md](./freight-forwarding-SaaS.md).
 
+**Next session:** Start with the [roadmap handoff](./freight-forwarding-SaaS.md#start-here-next-session);
+confirm operational requirements before implementing shipment features.
+
 ## Installed environment
 
 - Node.js 24.24.0 and npm 11.21.3 are installed under the current user's home
@@ -121,9 +124,10 @@ health response.
   email preview before staff can mark them sent in demo mode or send via
   configured SMTP. The Send email action stays visible and reports that no
   email was sent when SMTP is not configured. Demo mode does not deliver email;
-  a demo-sent quote can be emailed later after SMTP is configured. Delivery
-  failures preserve the quote's existing status. Customer emails contain sell
-  pricing, not provider names, buy costs, or markup.
+  a demo-sent quote, including one already accepted for the demo, can be emailed
+  later after SMTP is configured. Delivery failures preserve the quote's
+  existing status. Customer emails contain sell pricing, not provider names,
+  buy costs, or markup.
 - Quote tax amounts are calculated from the quote subtotal; tax applicability
   and rates must be confirmed by finance staff. Automatic GST/tax rules are not
   implemented.
@@ -243,10 +247,17 @@ iPhone or Android device test has been completed yet.
   acceptance, and created a shipment job. The walkthrough account and test
   records remain in the development database for inspection; no external email
   was sent.
+- Latest browser walkthrough — submitted a fresh FCL inquiry, created its
+  customer and a USD 1,980 quote from a USD 1,800 provider offer with 10%
+  markup, previewed the email, marked it sent for demo, recorded acceptance, and
+  created a shipment job. SMTP was disabled, so no email was delivered; the
+  local test records remain available in the development database.
 - The current quote screen previews the complete message and offers a clearly
   labeled demo-only sent action when SMTP is not configured. This action never
-  sends mail. A demo-sent quote can still be emailed later after SMTP is
-  configured; successful delivery updates its delivery status.
+  sends mail. The Send email action remains visible; when SMTP is missing it
+  explains that no email was sent. A demo-sent quote can still be emailed later,
+  including after demo acceptance; successful delivery updates its delivery
+  status.
 - Real SMTP delivery has not been tested; configure local SMTP settings before
   attempting to send an actual customer email. Automated send tests mock SMTP.
 
@@ -265,8 +276,10 @@ before those features. Production OIDC, hosting, file storage, and public-form
 abuse controls also remain undecided or incomplete. CI and persistent
 test-result history are on the backlog, not currently configured.
 
-## Next-session handoff
+## Start next session here
 
+Resume at
+[Start here next session in the project roadmap](./freight-forwarding-SaaS.md#start-here-next-session).
 1. Confirm supported ocean lanes, FCL container types, LCL measurement units,
    minimums/rounding and cost allocation, booking cutoffs, required shipment
    parties and documents, customs/CHA responsibility, and Incoterms.

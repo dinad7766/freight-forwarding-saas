@@ -78,8 +78,9 @@ privacy controls.
   previewed quote to the customer. Provider buy costs and markup stay internal;
   the Send email action stays visible, reports that no email was sent when SMTP
   is missing, and delivers only when SMTP is configured. A demo-sent quote can
-  still be delivered later; successful delivery updates its delivery mode,
-  while a failed attempt preserves its existing status.
+  still be delivered later, including after demo acceptance; successful
+  delivery updates its delivery mode, while a failed attempt preserves its
+  existing status.
 - Tenant-scoped shipment jobs created from accepted quotes; each quote can be
   converted once, and its original commercial details remain linked.
 - Company-admin website copy/service editing with draft and publish separation.
@@ -107,6 +108,15 @@ portal access and finance/ledger work follow once visibility and accounting
 rules are agreed. Production OIDC, hosting/storage, public-form abuse controls,
 real SMTP verification, and CI remain release-readiness work. See the roadmap
 for the complete checklist.
+
+## Start next session here
+
+Resume at
+[Start here next session in the project roadmap](./freight-forwarding-SaaS.md#start-here-next-session).
+Begin by confirming the ocean operating details with Transbest before adding
+shipment or booking fields. For local setup and test commands, use
+[installationdoc.md](./installationdoc.md). SMTP is still unconfigured; sending
+the current demo quote has not delivered email.
 
 ## Test suite
 
