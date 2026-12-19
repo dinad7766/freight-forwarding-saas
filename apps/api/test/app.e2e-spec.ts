@@ -50,7 +50,7 @@ describe('API (e2e)', () => {
       .send({
         name: 'Local E2E Tester',
         email: 'local-e2e@example.test',
-        service: 'FCL',
+        service: '',
         message: 'Test-only inquiry from the automated e2e suite.',
       })
       .expect(201);

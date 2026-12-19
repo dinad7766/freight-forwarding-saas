@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import {
   IsEmail,
   IsIn,
@@ -20,6 +21,7 @@ export class CreateInquiryDto {
   company?: string;
 
   @IsOptional()
+  @Transform(({ value }) => (value === '' ? undefined : value))
   @IsIn(['FCL', 'LCL', 'Ocean freight'])
   service?: string;
 
