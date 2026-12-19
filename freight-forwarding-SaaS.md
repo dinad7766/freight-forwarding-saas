@@ -538,7 +538,7 @@ and historical failure tracking are explicitly deferred backlog items.
 - [x] Link an inquiry to an existing customer or create and link a customer from the inquiry while preserving inquiry history.
 - [x] Create manual quotes and record sent, accepted, or declined status.
 - [x] Calculate quote line totals and manually entered tax rates in the quote currency.
-- [ ] Link quote requests to customers and quotes while preserving inquiry history.
+- [x] Link customer-linked inquiries to manual quotes while preserving inquiry history.
 - [x] Convert an accepted quote into a tenant-scoped shipment/job and list shipment jobs for staff.
 - [ ] Track shipment parties, references, routing, dates, and customer-visible/internal status milestones.
 - [ ] Implement ocean bookings with vessel/voyage, ports, schedules, and cutoffs for import and export.
