@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { calculateQuoteAmounts } from './quote-calculations.js';
+import {
+  calculateMarkedUpPrice,
+  calculateQuoteAmounts,
+} from './quote-calculations.js';
 
 describe('calculateQuoteAmounts', () => {
   it('calculates line rounding and non-compounding tax amounts exactly', () => {
@@ -19,6 +22,13 @@ describe('calculateQuoteAmounts', () => {
     ]);
     expect(amounts.taxTotal.toFixed(2)).toBe('18.85');
     expect(amounts.total.toFixed(2)).toBe('270.23');
+  });
+
+  describe('calculateMarkedUpPrice', () => {
+    it('applies a percentage markup to the provider buy cost with currency rounding', () => {
+      expect(calculateMarkedUpPrice('100.01', 12.5).toFixed(2)).toBe('112.51');
+      expect(calculateMarkedUpPrice('100.00', 0).toFixed(2)).toBe('100.00');
+    });
   });
 
   it('uses the line subtotal as the total when no tax lines are provided', () => {

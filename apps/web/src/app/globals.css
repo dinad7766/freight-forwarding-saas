@@ -541,6 +541,36 @@ textarea {
   background: #fbfaf6;
 }
 
+.quote-email-preview {
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.quote-email-preview h4 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.quote-email-preview p {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.quote-email-preview pre {
+  max-height: 320px;
+  overflow: auto;
+  padding: 14px;
+  background: #fbfaf6;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .quote-card-header {
   display: flex;
   flex-wrap: wrap;

@@ -33,7 +33,10 @@ Requirements: Node.js 24 LTS (or a compatible current LTS), npm, and PostgreSQL 
    local PostgreSQL username, `AUTH_JWT_SECRET` to a random value of at least
    32 characters, and the demo administrator email/password. The demo password
    must be at least 12 characters. Postgres.app defaults to your macOS username
-   and does not require a database password.
+   and does not require a database password. You can preview quote emails and
+   mark quotes sent for the demo without SMTP; no email is delivered in demo
+   mode. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`,
+   `SMTP_PASS`, and `SMTP_FROM` in this local file to enable real delivery.
 4. Install dependencies and initialize the demo tenant:
 
    ```sh
@@ -59,16 +62,23 @@ privacy controls.
 ## Current scope
 
 - Customer and quote workflows are implemented, including tenant-scoped
-  customer records, inquiry linking, and manual quote decisions.
+  customer records, inquiry linking, and manual or provider-cost quote
+  preparation.
 - Public single-tenant microsite preview with a quote-inquiry form.
 - API validation and PostgreSQL persistence for public inquiries.
 - Local-development-only staff sign-in and tenant membership.
 - Tenant-scoped staff inquiry inbox and inquiry status updates.
 - Tenant-scoped customer creation/listing, with inquiries linkable to existing
   customers or convertible into a customer record.
-- Manual quotes linked to customer inquiries, with USD/INR currency,
-  quantity-based line items, staff-entered tax rates, and sent/accepted/declined
-  status tracking.
+- Quotes linked to customer inquiries, with USD/INR currency, quantity-based
+  line items, staff-entered tax rates, and sent/accepted/declined status
+  tracking. Staff can compare manually entered provider buy offers, add a
+  percentage markup, preview the customer email, and mark quotes sent in demo
+  mode without delivering mail. With SMTP configured, staff can send the
+  previewed quote to the customer. Provider buy costs and markup stay internal;
+  the Send email button stays disabled until SMTP is configured. A demo-sent
+  quote can still be delivered later; successful delivery updates its delivery
+  mode, while a failed attempt preserves its existing status.
 - Tenant-scoped shipment jobs created from accepted quotes; each quote can be
   converted once, and its original commercial details remain linked.
 - Company-admin website copy/service editing with draft and publish separation.
@@ -78,11 +88,24 @@ privacy controls.
 - Replace the clearly labeled demo copy and styling with Transbest-approved
   business information, logo, and photos before publishing.
 
+See [installationdoc.md](./installationdoc.md) for SMTP configuration details.
 The next product slice is implementing the confirmed ocean operations workflow.
 Shipment routing, bookings, milestones, and documents are not implemented yet.
 See the roadmap for remaining decisions and test expectations. Quote tax lines
 use staff-entered rates and do not automatically determine GST or other
 statutory tax rules.
+
+## Next development handoff
+
+Before expanding shipment operations, confirm the first-release lanes, booking
+and cutoff fields, FCL container types, LCL units/minimums/rounding and shared
+cost allocation, customs/CHA responsibility, Incoterms, and required documents.
+Then implement shipment cargo and parties, FCL/LCL bookings and consolidations,
+milestones, and private document handling with tenant-isolation tests. Customer
+portal access and finance/ledger work follow once visibility and accounting
+rules are agreed. Production OIDC, hosting/storage, public-form abuse controls,
+real SMTP verification, and CI remain release-readiness work. See the roadmap
+for the complete checklist.
 
 ## Test suite
 

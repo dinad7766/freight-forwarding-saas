@@ -6,10 +6,10 @@ This is the working roadmap for the project. Before starting project work, revie
 
 ## Current status
 
-- **Project stage:** Local public microsite, inquiry capture, development-only staff sign-in, site copy editor, publish workflow, inquiry inbox, tenant-scoped customers, manual quotes, and accepted-quote-to-shipment conversion implemented; ocean operations, documents, and finance remain.
-- **Repository status:** Customer, quote, and initial shipment-job conversion workflows are implemented; ocean operations are the next development slice.
-- **Implemented slice:** Responsive Next.js public microsite preview, validated inquiry form/API, PostgreSQL persistence, local-only staff login with hashed demo credentials and tenant membership, company-admin site editing with separate draft/published content, tenant-scoped inquiry viewing/status updates, customer creation/listing and inquiry linking, manual quotes with decision tracking, and one-time conversion of accepted quotes into tenant-scoped shipment jobs. Production OIDC, account administration, image uploads, and production controls are not implemented.
-- **Current database schema:** `public.tenants`, `public.app_users`, `public.memberships`, `public.inquiries`, `public.customers`, `public.quotes`, `public.quote_lines`, `public.quote_tax_lines`, `public.shipments`, `public.site_profiles`, and Prisma's `public._prisma_migrations`. Shipment routing, booking, milestone, and document tables do not exist yet.
+- **Project stage:** Local public microsite, inquiry capture, staff sign-in, website editing, inquiry inbox, tenant-scoped customers, provider-cost quote preparation and email preview/demo tracking, and accepted-quote-to-shipment conversion implemented; ocean operations, documents, and finance remain.
+- **Repository status:** Customer, inquiry, provider-offer, quote preview/send, and initial shipment-job workflows are implemented; ocean operations are the next development slice.
+- **Implemented slice:** Responsive Next.js public microsite preview, validated inquiry form/API, PostgreSQL persistence, local-only staff login with hashed demo credentials and tenant membership, company-admin site editing with separate draft/published content, tenant-scoped inquiry viewing/status updates, customer creation/listing and inquiry linking, manual and provider-cost quotes, email preview and explicit demo-sent tracking, optional SMTP delivery, and one-time conversion of accepted quotes into tenant-scoped shipment jobs. Production OIDC, account administration, image uploads, and production controls are not implemented.
+- **Current database schema:** `public.tenants`, `public.app_users`, `public.memberships`, `public.inquiries`, `public.customers`, `public.provider_offers`, `public.quotes`, `public.quote_lines`, `public.quote_tax_lines`, `public.shipments`, `public.site_profiles`, and Prisma's `public._prisma_migrations`. Shipment routing, booking, milestone, and document tables do not exist yet.
 - **Database inspection:** Local PostgreSQL can be inspected with `psql` or the PostgreSQL extension in VS Code. Configure `localhost:5432`, database `freight_forwarding_dev`, user `digambardabade`, and the extension's `No Password` authentication; application tables are under `Schemas > public > Tables`.
 - **Responsive status:** The microsite has responsive CSS for narrow/mobile viewports. Browser smoke testing has passed, but physical iOS/Android device testing has not been done.
 - **Initial customer:** Transbest India.
@@ -18,7 +18,28 @@ This is the working roadmap for the project. Before starting project work, revie
 - **Product direction:** Build a multi-tenant SaaS product with an editable public company microsite for each tenant; Transbest India is the first tenant, not a one-off hardcoded deployment.
 - **Technology choices:** Foundation selected and scaffolded with Next.js/React/TypeScript, NestJS/TypeScript, PostgreSQL, Prisma, and npm workspaces. Hosting, identity provider, file storage, and accounting requirements remain open.
 - **Local environment:** Node.js 24.24.0 is installed user-locally; Postgres.app with PostgreSQL 18.7 is installed under the user's Applications folder and running locally. The end-to-end suite uses a separate `freight_forwarding_test` database. Docker is not installed.
-- **Next milestone:** Implement the confirmed ocean workflow. Confirm required shipment parties, routing, booking, milestone, and document fields before expanding shipment operations. Finance rules and production identity/hosting/storage need user decisions.
+- **Next milestone:** Confirm the first-release ocean operating details, then implement shipment parties/cargo, FCL and LCL bookings/consolidations, customs responsibility, milestones, and private documents. Customer portal and finance follow after visibility and accounting rules are agreed; production identity, hosting/storage, public-form abuse controls, SMTP verification, CI, monitoring, and backups remain launch-readiness work.
+
+## Next-development handoff
+
+Use this order for the next development session:
+
+1. **Confirm operations with Transbest:** supported ocean lanes; FCL container
+   types; LCL units, minimums, rounding, and shared-cost allocation; booking
+   cutoffs; required parties, references, and documents; customs/CHA
+   responsibility; and Incoterms.
+2. **Build shipment operations:** cargo/party records, bookings and schedules,
+   FCL containers, LCL consolidations, shared-cost allocation, customs tracking,
+   milestones, and private documents. Add tenant-scoped API and UI tests with
+   the features.
+3. **Define and build customer access:** decide which quote, status, and
+   documents are shareable, then add customer authentication and authorization.
+4. **Agree finance rules before coding finance:** confirm chart of accounts,
+   posting rules, currencies, fiscal periods, shipment margin, and P&L examples
+   with the finance owner/accountant.
+5. **Prepare the pilot:** select production identity, hosting/data residency,
+   object storage, domain verification, public-form abuse controls, CI,
+   monitoring, backups/recovery, and complete real SMTP verification.
 
 ## Product goal
 
@@ -536,7 +557,11 @@ and historical failure tracking are explicitly deferred backlog items.
 
 - [x] Create and list tenant-scoped customer records. Editing/deletion and carrier records remain.
 - [x] Link an inquiry to an existing customer or create and link a customer from the inquiry while preserving inquiry history.
-- [x] Create manual quotes and record sent, accepted, or declined status.
+- [x] Create manual quotes and quotes from provider offers; preview customer email, mark sent in demo mode without delivery, or send via configured SMTP.
+- [x] Keep Send email disabled until SMTP is configured; allow a demo-sent quote to be delivered later, and preserve its status if delivery fails.
+- [x] Compare tenant-scoped provider offers and calculate sell prices using a percentage markup on the selected buy cost.
+- [x] Keep provider names, buy costs, and markup internal; retain the selected offer and buy-side snapshot for staff.
+- [x] Validate email preview, demo-sent tracking without SMTP delivery, SMTP success/failure, markup arithmetic, and customer-email buy-side privacy.
 - [x] Calculate quote line totals and manually entered tax rates in the quote currency.
 - [x] Link customer-linked inquiries to manual quotes while preserving inquiry history.
 - [x] Convert an accepted quote into a tenant-scoped shipment/job and list shipment jobs for staff.
@@ -554,20 +579,28 @@ and historical failure tracking are explicitly deferred backlog items.
 - [x] Test accepted-quote conversion, idempotent retries, quote snapshot retention, and tenant isolation.
 - [x] Test inquiry-to-quote-to-shipment conversion and shipment tenant isolation.
 - [ ] Test customer access boundaries when customer portal access is implemented.
-- [ ] Add focused API, UI, and end-to-end tests for customer/quote rules,
-      shipment operations, customs responsibility, document visibility, and
-      customer-specific tenant authorization.
+- [ ] Add focused API, UI, and end-to-end tests for shipment operations,
+      customs responsibility, document visibility, and customer-specific
+      tenant authorization.
 
-**Implemented quote slice:** Staff can create quotes from customer-linked
-inquiries with manual description/quantity/unit/unit-price lines, USD or INR
-currency (one currency per quote), a 30-day default validity, and optional
-free-text terms. Staff-entered tax labels and rates calculate independent tax
-amounts from the quote subtotal. This is not an automatic GST/tax rules engine;
-finance staff must confirm applicable rates. Quotes move from draft to sent,
-then accepted or declined. A staff member can convert an accepted quote once to
-a tenant-scoped shipment job. The job retains a reference to the immutable quote
-and its customer and inquiry details; shipment routing, bookings, milestones,
-and documents are not part of this initial conversion.
+**Implemented quote slice:** Staff can create manual quotes or compare multiple
+tenant-scoped provider offers and create a customer quote with a percentage
+markup on the selected offer's buy total. The quote uses that offer's currency
+(no currency conversion in this version) and retains the selected offer, buy
+cost, and markup for internal staff use. Staff can preview the customer email
+and mark a quote sent in demo mode without sending mail; the quote records that
+it was not delivered. When SMTP is configured, staff can send the previewed
+sell-side message. Provider name, buy cost, and markup are excluded from the
+email. Manual quotes support USD or INR, line-item totals, a 30-day default
+validity, and optional terms. Send email is disabled until SMTP is configured;
+a quote marked sent for the demo can still be delivered later, and failed
+delivery preserves its existing status. Staff-entered tax labels and rates calculate tax
+on the quote subtotal; this is not an automatic GST/tax rules engine, so
+finance staff must confirm rates. Emailed or explicitly demo-marked quotes can
+be recorded accepted or declined. A staff member can convert an accepted quote
+once to a tenant-scoped shipment job, which retains the quote and
+customer/inquiry links. Shipment routing, bookings, milestones, and documents
+are not part of this initial conversion.
 
 **Next tests:** Add focused tests as ocean routing, bookings, milestones,
 documents, and customer access are implemented. Use the isolated

@@ -10,6 +10,7 @@ const CURRENCIES = ["INR", "USD"] as const;
 
 type QuoteStatus = (typeof QUOTE_STATUSES)[number];
 type QuoteCurrency = (typeof CURRENCIES)[number];
+type QuoteDeliveryMode = "SMTP" | "DEMO";
 
 interface StaffInquiry {
   id: string;
@@ -36,6 +37,17 @@ interface QuoteTaxLine {
   amount: string;
 }
 
+interface StaffProviderOffer {
+  id: string;
+  providerName: string;
+  reference: string | null;
+  currency: QuoteCurrency;
+  buyTotal: string;
+  validUntil: string | null;
+  terms: string | null;
+  createdAt: string;
+}
+
 interface StaffShipment {
   id: string;
   createdAt: string;
@@ -45,11 +57,18 @@ interface StaffQuote {
   id: string;
   currency: QuoteCurrency;
   status: QuoteStatus;
+  deliveryMode: QuoteDeliveryMode | null;
   validUntil: string;
   terms: string | null;
   subtotal: string;
   taxTotal: string;
   total: string;
+  buyCost: string | null;
+  markupPercent: string | null;
+  providerOffer: Pick<
+    StaffProviderOffer,
+    "id" | "providerName" | "reference" | "currency" | "buyTotal" | "validUntil"
+  > | null;
   sentAt: string | null;
   decidedAt: string | null;
   createdAt: string;
@@ -57,6 +76,17 @@ interface StaffQuote {
   customer: { id: string; name: string };
   lines: QuoteLine[];
   taxes: QuoteTaxLine[];
+}
+
+interface CustomerEmailPreview {
+  to: string;
+  subject: string;
+  text: string;
+  smtpConfigured: boolean;
+}
+
+interface ActiveEmailPreview extends CustomerEmailPreview {
+  quoteId: string;
 }
 
 interface DraftLine {
@@ -103,11 +133,28 @@ function isStaffQuote(value: unknown): value is StaffQuote {
     CURRENCIES.includes(quote.currency as QuoteCurrency) &&
     typeof quote.status === "string" &&
     QUOTE_STATUSES.includes(quote.status as QuoteStatus) &&
+    (quote.deliveryMode === null ||
+      quote.deliveryMode === "SMTP" ||
+      quote.deliveryMode === "DEMO") &&
     typeof quote.validUntil === "string" &&
     (typeof quote.terms === "string" || quote.terms === null) &&
     typeof quote.subtotal === "string" &&
     typeof quote.taxTotal === "string" &&
     typeof quote.total === "string" &&
+    (typeof quote.buyCost === "string" || quote.buyCost === null) &&
+    (typeof quote.markupPercent === "string" ||
+      quote.markupPercent === null) &&
+    (quote.providerOffer === null ||
+      (typeof quote.providerOffer === "object" &&
+        typeof quote.providerOffer.id === "string" &&
+        typeof quote.providerOffer.providerName === "string" &&
+        (typeof quote.providerOffer.reference === "string" ||
+          quote.providerOffer.reference === null) &&
+        typeof quote.providerOffer.currency === "string" &&
+        CURRENCIES.includes(quote.providerOffer.currency as QuoteCurrency) &&
+        typeof quote.providerOffer.buyTotal === "string" &&
+        (typeof quote.providerOffer.validUntil === "string" ||
+          quote.providerOffer.validUntil === null))) &&
     (typeof quote.sentAt === "string" || quote.sentAt === null) &&
     (typeof quote.decidedAt === "string" || quote.decidedAt === null) &&
     typeof quote.createdAt === "string" &&
@@ -137,6 +184,39 @@ function isStaffQuote(value: unknown): value is StaffQuote {
         typeof tax.rate === "string" &&
         typeof tax.amount === "string",
     )
+  );
+}
+
+function isCustomerEmailPreview(
+  value: unknown,
+): value is CustomerEmailPreview {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const preview = value as Partial<CustomerEmailPreview>;
+  return (
+    typeof preview.to === "string" &&
+    typeof preview.subject === "string" &&
+    typeof preview.text === "string" &&
+    typeof preview.smtpConfigured === "boolean"
+  );
+}
+
+function isStaffProviderOffer(value: unknown): value is StaffProviderOffer {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const offer = value as Partial<StaffProviderOffer>;
+  return (
+    typeof offer.id === "string" &&
+    typeof offer.providerName === "string" &&
+    (typeof offer.reference === "string" || offer.reference === null) &&
+    typeof offer.currency === "string" &&
+    CURRENCIES.includes(offer.currency as QuoteCurrency) &&
+    typeof offer.buyTotal === "string" &&
+    (typeof offer.validUntil === "string" || offer.validUntil === null) &&
+    (typeof offer.terms === "string" || offer.terms === null) &&
+    typeof offer.createdAt === "string"
   );
 }
 
@@ -178,6 +258,18 @@ export default function StaffInquiryQuotesPage({
   const nextTaxKey = useRef(1);
   const [inquiry, setInquiry] = useState<StaffInquiry | null>(null);
   const [quotes, setQuotes] = useState<StaffQuote[]>([]);
+  const [emailPreview, setEmailPreview] =
+    useState<ActiveEmailPreview | null>(null);
+  const [providerOffers, setProviderOffers] = useState<StaffProviderOffer[]>([]);
+  const [providerName, setProviderName] = useState("");
+  const [providerReference, setProviderReference] = useState("");
+  const [providerCurrency, setProviderCurrency] =
+    useState<QuoteCurrency>("USD");
+  const [providerBuyTotal, setProviderBuyTotal] = useState("");
+  const [providerValidUntil, setProviderValidUntil] = useState("");
+  const [selectedOfferId, setSelectedOfferId] = useState("");
+  const [markupPercent, setMarkupPercent] = useState("10");
+  const [offerDescription, setOfferDescription] = useState("Freight service");
   const [currency, setCurrency] = useState<QuoteCurrency>("USD");
   const [validUntil, setValidUntil] = useState(() => dateAfterDays(30));
   const [terms, setTerms] = useState("");
@@ -198,7 +290,7 @@ export default function StaffInquiryQuotesPage({
     const controller = new AbortController();
     async function load() {
       try {
-        const [inquiriesResponse, quotesResponse] = await Promise.all([
+        const [inquiriesResponse, quotesResponse, offersResponse] = await Promise.all([
           fetch(`${API_URL}/api/staff/inquiries`, {
             credentials: "include",
             signal: controller.signal,
@@ -210,30 +302,41 @@ export default function StaffInquiryQuotesPage({
               signal: controller.signal,
             },
           ),
+          fetch(
+            `${API_URL}/api/staff/inquiries/${encodeURIComponent(inquiryId)}/provider-offers`,
+            {
+              credentials: "include",
+              signal: controller.signal,
+            },
+          ),
         ]);
         if (
           inquiriesResponse.status === 401 ||
-          quotesResponse.status === 401
+          quotesResponse.status === 401 ||
+          offersResponse.status === 401
         ) {
           router.replace("/staff/login");
           return;
         }
-        if (!inquiriesResponse.ok || !quotesResponse.ok) {
-          setMessage("Could not load this inquiry or its quotes.");
+        if (!inquiriesResponse.ok || !quotesResponse.ok || !offersResponse.ok) {
+          setMessage("Could not load this inquiry, offers, or quotes.");
           return;
         }
-        const [inquiriesBody, quotesBody]: [unknown, unknown] =
+        const [inquiriesBody, quotesBody, offersBody]: [unknown, unknown, unknown] =
           await Promise.all([
             inquiriesResponse.json(),
             quotesResponse.json(),
+            offersResponse.json(),
           ]);
         if (
           !Array.isArray(inquiriesBody) ||
           !inquiriesBody.every(isStaffInquiry) ||
           !Array.isArray(quotesBody) ||
-          !quotesBody.every(isStaffQuote)
+          !quotesBody.every(isStaffQuote) ||
+          !Array.isArray(offersBody) ||
+          !offersBody.every(isStaffProviderOffer)
         ) {
-          setMessage("The API returned invalid inquiry or quote data.");
+          setMessage("The API returned invalid inquiry, offer, or quote data.");
           return;
         }
         const selectedInquiry = inquiriesBody.find(
@@ -245,6 +348,8 @@ export default function StaffInquiryQuotesPage({
         }
         setInquiry(selectedInquiry);
         setQuotes(quotesBody);
+        setProviderOffers(offersBody);
+        setSelectedOfferId(offersBody[0]?.id ?? "");
         setMessage(
           selectedInquiry.customer
             ? quotesBody.length === 0
@@ -312,7 +417,194 @@ export default function StaffInquiryQuotesPage({
     }
   }
 
-  async function updateQuoteStatus(quoteId: string, status: QuoteStatus) {
+  async function createProviderOffer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const response = await fetch(
+        `${API_URL}/api/staff/inquiries/${encodeURIComponent(inquiryId)}/provider-offers`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            providerName,
+            reference: providerReference || undefined,
+            currency: providerCurrency,
+            buyTotal: Number(providerBuyTotal),
+            validUntil: providerValidUntil || undefined,
+          }),
+        },
+      );
+      if (response.status === 401) {
+        router.replace("/staff/login");
+        return;
+      }
+      if (!response.ok) {
+        setMessage("Provider offer could not be saved. Check the details and retry.");
+        return;
+      }
+      const body: unknown = await response.json();
+      if (!isStaffProviderOffer(body)) {
+        setMessage("The API returned invalid provider offer data.");
+        return;
+      }
+      setProviderOffers((current) => [body, ...current]);
+      setSelectedOfferId(body.id);
+      setProviderName("");
+      setProviderReference("");
+      setProviderBuyTotal("");
+      setProviderValidUntil("");
+      setMessage("Provider offer saved.");
+    } catch {
+      setMessage("Could not reach the local API. Make sure it is running.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createQuoteFromOffer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const response = await fetch(
+        `${API_URL}/api/staff/inquiries/${encodeURIComponent(inquiryId)}/quotes/from-provider-offer`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            providerOfferId: selectedOfferId,
+            description: offerDescription,
+            markupPercent: Number(markupPercent),
+          }),
+        },
+      );
+      if (response.status === 401) {
+        router.replace("/staff/login");
+        return;
+      }
+      if (!response.ok) {
+        setMessage("Customer quote could not be created from this provider offer.");
+        return;
+      }
+      const body: unknown = await response.json();
+      if (!isStaffQuote(body)) {
+        setMessage("The API returned invalid quote data.");
+        return;
+      }
+      setQuotes((current) => [body, ...current]);
+      setMessage("Marked-up customer quote created as a draft.");
+    } catch {
+      setMessage("Could not reach the local API. Make sure it is running.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function previewQuoteEmail(quoteId: string) {
+    setBusy(true);
+    try {
+      const response = await fetch(
+        `${API_URL}/api/staff/quotes/${encodeURIComponent(quoteId)}/email-preview`,
+        { credentials: "include" },
+      );
+      if (response.status === 401) {
+        router.replace("/staff/login");
+        return;
+      }
+      if (!response.ok) {
+        setMessage("The customer email preview could not be loaded.");
+        return;
+      }
+      const body: unknown = await response.json();
+      if (!isCustomerEmailPreview(body)) {
+        setMessage("The API returned invalid email preview data.");
+        return;
+      }
+      setEmailPreview({ ...body, quoteId });
+      setMessage("Email preview ready. No email has been sent.");
+    } catch {
+      setMessage("Could not reach the local API. Make sure it is running.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function markQuoteSentAsDemo() {
+    if (!emailPreview) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await fetch(
+        `${API_URL}/api/staff/quotes/${encodeURIComponent(emailPreview.quoteId)}/send-demo`,
+        { method: "POST", credentials: "include" },
+      );
+      if (response.status === 401) {
+        router.replace("/staff/login");
+        return;
+      }
+      if (!response.ok) {
+        setMessage("The quote could not be marked sent in demo mode.");
+        return;
+      }
+      const body: unknown = await response.json();
+      if (!isStaffQuote(body)) {
+        setMessage("The API returned invalid quote data.");
+        return;
+      }
+      setQuotes((current) =>
+        current.map((quote) => (quote.id === body.id ? body : quote)),
+      );
+      setEmailPreview(null);
+      setMessage("Marked sent for demo only. No email was delivered.");
+    } catch {
+      setMessage("Could not reach the local API. Make sure it is running.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendQuoteByEmail() {
+    if (!emailPreview) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await fetch(
+        `${API_URL}/api/staff/quotes/${encodeURIComponent(emailPreview.quoteId)}/send`,
+        { method: "POST", credentials: "include" },
+      );
+      if (response.status === 401) {
+        router.replace("/staff/login");
+        return;
+      }
+      if (!response.ok) {
+        setMessage("The quote email could not be delivered; its status was not changed.");
+        return;
+      }
+      const body: unknown = await response.json();
+      if (!isStaffQuote(body)) {
+        setMessage("The API returned invalid quote data.");
+        return;
+      }
+      setQuotes((current) =>
+        current.map((quote) => (quote.id === body.id ? body : quote)),
+      );
+      setEmailPreview(null);
+      setMessage("Quote emailed to the customer.");
+    } catch {
+      setMessage("Could not reach the local API. Make sure it is running.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateQuoteStatus(
+    quoteId: string,
+    status: "ACCEPTED" | "DECLINED",
+  ) {
     setBusy(true);
     try {
       const response = await fetch(
@@ -429,13 +721,176 @@ export default function StaffInquiryQuotesPage({
           {inquiry.customer ? ` · Customer: ${inquiry.customer.name}` : ""}
         </p>
         <p className="auth-description">
-          Marking a quote as sent does not email the customer. Staff-entered tax
-          rates must be confirmed by your finance team.
+          Compare provider buy offers, add a percentage markup, and preview the
+          customer message. You can mark it sent for this demo without
+          delivering email; configure SMTP later for real delivery.
         </p>
         <p aria-live="polite" className="staff-status" role="status">
           {message}
         </p>
         {inquiry.customer && (
+          <>
+            <form
+              className="staff-editor quote-form"
+              onSubmit={createProviderOffer}
+            >
+              <fieldset>
+                <legend>Add a provider offer</legend>
+                <div className="editor-grid">
+                  <label>
+                    Provider name
+                    <input
+                      maxLength={160}
+                      onChange={(event) => setProviderName(event.target.value)}
+                      required
+                      value={providerName}
+                    />
+                  </label>
+                  <label>
+                    Provider reference
+                    <input
+                      maxLength={160}
+                      onChange={(event) =>
+                        setProviderReference(event.target.value)
+                      }
+                      value={providerReference}
+                    />
+                  </label>
+                  <label>
+                    Currency
+                    <select
+                      onChange={(event) =>
+                        setProviderCurrency(event.target.value as QuoteCurrency)
+                      }
+                      value={providerCurrency}
+                    >
+                      {CURRENCIES.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Total buy cost ({providerCurrency})
+                    <input
+                      min="0.01"
+                      onChange={(event) =>
+                        setProviderBuyTotal(event.target.value)
+                      }
+                      required
+                      step="0.01"
+                      type="number"
+                      value={providerBuyTotal}
+                    />
+                  </label>
+                  <label>
+                    Offer valid until
+                    <input
+                      onChange={(event) =>
+                        setProviderValidUntil(event.target.value)
+                      }
+                      type="date"
+                      value={providerValidUntil}
+                    />
+                  </label>
+                </div>
+              </fieldset>
+              <div className="staff-editor-actions">
+                <button className="button-publish" disabled={busy} type="submit">
+                  {busy ? "Saving…" : "Save provider offer"}
+                </button>
+              </div>
+            </form>
+
+            {providerOffers.length > 0 && (
+              <section className="quote-list" aria-labelledby="provider-offers-heading">
+                <h2 id="provider-offers-heading">Compare provider offers</h2>
+                {providerOffers.map((offer) => (
+                  <article className="quote-card" key={offer.id}>
+                    <label>
+                      <input
+                        checked={selectedOfferId === offer.id}
+                        name="selected-provider-offer"
+                        onChange={() => setSelectedOfferId(offer.id)}
+                        type="radio"
+                        value={offer.id}
+                      />{" "}
+                      <strong>{offer.providerName}</strong>
+                      {offer.reference ? ` · Ref ${offer.reference}` : ""} · Buy
+                      {" "}
+                      {formatAmount(offer.buyTotal, offer.currency)}
+                      {offer.validUntil
+                        ? ` · Valid until ${offer.validUntil.slice(0, 10)}`
+                        : " · No expiry recorded"}
+                    </label>
+                  </article>
+                ))}
+                <form
+                  className="staff-editor quote-form"
+                  onSubmit={createQuoteFromOffer}
+                >
+                  <fieldset>
+                    <legend>Create a marked-up customer quote</legend>
+                    <p className="auth-description">
+                      The customer quote uses the selected offer&apos;s
+                      currency; currency conversion is not applied.
+                    </p>
+                    <div className="editor-grid">
+                      <label className="editor-full">
+                        Customer quote description
+                        <input
+                          maxLength={200}
+                          onChange={(event) =>
+                            setOfferDescription(event.target.value)
+                          }
+                          required
+                          value={offerDescription}
+                        />
+                      </label>
+                      <label>
+                        Markup (% of buy cost)
+                        <input
+                          max="999.9999"
+                          min="0"
+                          onChange={(event) =>
+                            setMarkupPercent(event.target.value)
+                          }
+                          required
+                          step="0.0001"
+                          type="number"
+                          value={markupPercent}
+                        />
+                      </label>
+                    </div>
+                    {providerOffers
+                      .filter((offer) => offer.id === selectedOfferId)
+                      .map((offer) => (
+                        <p className="auth-description" key={offer.id}>
+                          Customer sell price before tax:{" "}
+                          {formatAmount(
+                            (
+                              Number(offer.buyTotal) *
+                              (1 + Number(markupPercent || 0) / 100)
+                            ).toFixed(2),
+                            offer.currency,
+                          )}
+                        </p>
+                      ))}
+                  </fieldset>
+                  <div className="staff-editor-actions">
+                    <button
+                      className="button-publish"
+                      disabled={busy || !selectedOfferId}
+                      type="submit"
+                    >
+                      {busy ? "Creating…" : "Create customer quote"}
+                    </button>
+                  </div>
+                </form>
+              </section>
+            )}
+
           <form className="staff-editor quote-form" onSubmit={createQuote}>
             <fieldset>
               <legend>Create a manual quote</legend>
@@ -668,6 +1123,7 @@ export default function StaffInquiryQuotesPage({
               </button>
             </div>
           </form>
+          </>
         )}
         {quotes.length > 0 && (
           <div className="quote-list">
@@ -683,16 +1139,16 @@ export default function StaffInquiryQuotesPage({
                     </p>
                   </div>
                   <div className="quote-actions">
-                    {quote.status === "DRAFT" && (
+                    {(quote.status === "DRAFT" || quote.status === "SENT") && (
                       <button
                         className="button-publish"
                         disabled={busy}
-                        onClick={() =>
-                          void updateQuoteStatus(quote.id, "SENT")
-                        }
+                        onClick={() => void previewQuoteEmail(quote.id)}
                         type="button"
                       >
-                        Mark as sent
+                        {quote.status === "DRAFT"
+                          ? "Preview send message"
+                          : "View email message"}
                       </button>
                     )}
                     {quote.status === "SENT" && (
@@ -736,6 +1192,75 @@ export default function StaffInquiryQuotesPage({
                       ))}
                   </div>
                 </header>
+                {emailPreview?.quoteId === quote.id && (
+                  <section
+                    aria-labelledby={`email-preview-${quote.id}`}
+                    className="quote-email-preview"
+                  >
+                    <h4 id={`email-preview-${quote.id}`}>
+                      Customer email preview
+                    </h4>
+                    <p>
+                      <strong>To:</strong> {emailPreview.to}
+                    </p>
+                    <p>
+                      <strong>Subject:</strong> {emailPreview.subject}
+                    </p>
+                    <pre>{emailPreview.text}</pre>
+                    <p className="quote-terms">
+                      {quote.status === "SENT"
+                        ? quote.deliveryMode === "DEMO"
+                          ? emailPreview.smtpConfigured
+                            ? "Demo only — this message was not delivered. Send it via SMTP when ready."
+                            : "Demo only — this message was not delivered. Configure SMTP to enable Send email."
+                          : "This message was delivered via SMTP."
+                        : emailPreview.smtpConfigured
+                          ? "SMTP is configured. You can send this email or mark it sent for demo only."
+                          : "SMTP is not configured. Configure it to enable email delivery."}
+                    </p>
+                    <div className="quote-actions">
+                      <button
+                        className="text-button"
+                        disabled={busy}
+                        onClick={() => setEmailPreview(null)}
+                        type="button"
+                      >
+                        Close preview
+                      </button>
+                      {(quote.status === "DRAFT" ||
+                        (quote.status === "SENT" &&
+                          quote.deliveryMode === "DEMO")) && (
+                        <button
+                          className="button-publish"
+                          disabled={busy || !emailPreview.smtpConfigured}
+                          onClick={() => void sendQuoteByEmail()}
+                          type="button"
+                        >
+                          Send email
+                        </button>
+                      )}
+                      {quote.status === "DRAFT" && (
+                        <button
+                          className="button-publish"
+                          disabled={busy}
+                          onClick={() => void markQuoteSentAsDemo()}
+                          type="button"
+                        >
+                          Mark sent (demo only)
+                        </button>
+                      )}
+                    </div>
+                  </section>
+                )}
+                {quote.deliveryMode === "DEMO" && (
+                  <p className="quote-terms">
+                    Demo only — this quote was marked sent without delivering
+                    an email.
+                  </p>
+                )}
+                {quote.deliveryMode === "SMTP" && (
+                  <p className="quote-terms">Email delivered via SMTP.</p>
+                )}
                 <ul className="quote-detail-list">
                   {quote.lines.map((line) => (
                     <li key={line.id}>
@@ -751,6 +1276,14 @@ export default function StaffInquiryQuotesPage({
                     {formatAmount(tax.amount, quote.currency)}
                   </p>
                 ))}
+                {quote.providerOffer && quote.buyCost !== null && (
+                  <p className="quote-terms">
+                    Internal provider cost:{" "}
+                    {formatAmount(quote.buyCost, quote.currency)} · Markup:{" "}
+                    {quote.markupPercent}%
+                    {` · ${quote.providerOffer.providerName}`}
+                  </p>
+                )}
                 <p className="quote-total">
                   Subtotal {formatAmount(quote.subtotal, quote.currency)} · Tax{" "}
                   {formatAmount(quote.taxTotal, quote.currency)} · Total{" "}

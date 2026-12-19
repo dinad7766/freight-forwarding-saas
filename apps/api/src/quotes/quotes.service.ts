@@ -5,20 +5,42 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
-import { QuoteStatus } from '../generated/prisma/enums.js';
+import {
+  QuoteDeliveryMode,
+  QuoteStatus,
+} from '../generated/prisma/enums.js';
+import { SmtpMailService } from '../mail/smtp-mail.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateQuoteDto } from './dto/create-quote.dto.js';
-import { calculateQuoteAmounts } from './quote-calculations.js';
+import { CreateQuoteFromOfferDto } from './dto/create-quote-from-offer.dto.js';
+import { buildCustomerQuoteEmail } from './quote-email.js';
+import {
+  calculateMarkedUpPrice,
+  calculateQuoteAmounts,
+} from './quote-calculations.js';
 
 const QUOTE_SELECT = {
   id: true,
   currency: true,
   status: true,
+  deliveryMode: true,
   validUntil: true,
   terms: true,
   subtotal: true,
   taxTotal: true,
   total: true,
+  buyCost: true,
+  markupPercent: true,
+  providerOffer: {
+    select: {
+      id: true,
+      providerName: true,
+      reference: true,
+      currency: true,
+      buyTotal: true,
+      validUntil: true,
+    },
+  },
   sentAt: true,
   decidedAt: true,
   createdAt: true,
@@ -43,9 +65,23 @@ const QUOTE_SELECT = {
   },
 } as const;
 
+const SEND_QUOTE_SELECT = {
+  ...QUOTE_SELECT,
+  customer: {
+    select: { id: true, name: true, contactName: true, email: true },
+  },
+} as const;
+
+type QuoteWithEmailDetails = Prisma.QuoteGetPayload<{
+  select: typeof SEND_QUOTE_SELECT;
+}>;
+
 @Injectable()
 export class QuotesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly smtpMailService: SmtpMailService,
+  ) {}
 
   async listForInquiry(tenantId: string, inquiryId: string) {
     const inquiry = await this.prisma.inquiry.findFirst({
@@ -121,6 +157,228 @@ export class QuotesService {
     });
   }
 
+  async createFromProviderOffer(
+    tenantId: string,
+    inquiryId: string,
+    quote: CreateQuoteFromOfferDto,
+  ) {
+    const inquiry = await this.prisma.inquiry.findFirst({
+      where: { id: inquiryId, tenantId },
+      select: { id: true, customerId: true },
+    });
+    if (!inquiry) {
+      throw new NotFoundException('Inquiry not found');
+    }
+    if (!inquiry.customerId) {
+      throw new BadRequestException(
+        'Link this inquiry to a customer before creating a quote',
+      );
+    }
+
+    const offer = await this.prisma.providerOffer.findFirst({
+      where: { id: quote.providerOfferId, tenantId, inquiryId },
+      select: {
+        id: true,
+        currency: true,
+        buyTotal: true,
+        validUntil: true,
+      },
+    });
+    if (!offer) {
+      throw new NotFoundException('Provider offer not found');
+    }
+    if (offer.validUntil && this.isExpired(offer.validUntil)) {
+      throw new BadRequestException(
+        'Cannot create a customer quote from an expired provider offer',
+      );
+    }
+
+    const validUntil = this.getOfferQuoteValidUntil(
+      quote.validUntil,
+      offer.validUntil,
+    );
+    if (this.isExpired(validUntil)) {
+      throw new BadRequestException('Quote validity must be a future date');
+    }
+    const buyCost = new Prisma.Decimal(offer.buyTotal);
+    const markupPercent = new Prisma.Decimal(quote.markupPercent);
+    const sellPrice = calculateMarkedUpPrice(
+      buyCost.toString(),
+      quote.markupPercent,
+    );
+    if (sellPrice.greaterThan('999999999999.99')) {
+      throw new BadRequestException('Marked-up price exceeds the quote limit');
+    }
+
+    const taxes = quote.taxes ?? [];
+    const taxAmounts = taxes.map((tax) =>
+      sellPrice
+        .mul(tax.rate)
+        .div(100)
+        .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP),
+    );
+    const taxTotal = taxAmounts.reduce(
+      (total, taxAmount) => total.add(taxAmount),
+      new Prisma.Decimal(0),
+    );
+
+    return this.prisma.quote.create({
+      data: {
+        tenantId,
+        inquiryId,
+        customerId: inquiry.customerId,
+        providerOfferId: offer.id,
+        buyCost,
+        markupPercent,
+        currency: offer.currency,
+        validUntil,
+        terms: quote.terms?.trim() || null,
+        subtotal: sellPrice,
+        taxTotal,
+        total: sellPrice.add(taxTotal),
+        lines: {
+          create: {
+            description: quote.description.trim(),
+            quantity: new Prisma.Decimal(1),
+            unit: 'shipment',
+            unitPrice: sellPrice,
+            lineTotal: sellPrice,
+            sortOrder: 0,
+          },
+        },
+        taxes: {
+          create: taxes.map((tax, index) => ({
+            label: tax.label.trim(),
+            rate: new Prisma.Decimal(tax.rate),
+            amount: taxAmounts[index],
+            sortOrder: index,
+          })),
+        },
+      },
+      select: QUOTE_SELECT,
+    });
+  }
+
+  async sendByEmail(tenantId: string, quoteId: string) {
+    return this.prisma.$transaction(
+      async (transaction) => {
+        const locked = await transaction.$queryRaw<Array<{ id: string }>>`
+          SELECT "id" FROM "quotes"
+          WHERE "id" = ${quoteId} AND "tenant_id" = ${tenantId}
+          FOR UPDATE
+        `;
+        if (locked.length === 0) {
+          throw new NotFoundException('Quote not found');
+        }
+
+        const quote = await transaction.quote.findFirst({
+          where: { id: quoteId, tenantId },
+          select: SEND_QUOTE_SELECT,
+        });
+        if (!quote) {
+          throw new NotFoundException('Quote not found');
+        }
+        const wasMarkedSentForDemo =
+          quote.status === QuoteStatus.SENT &&
+          quote.deliveryMode === QuoteDeliveryMode.DEMO;
+        if (quote.status === QuoteStatus.SENT && !wasMarkedSentForDemo) {
+          return transaction.quote.findFirstOrThrow({
+            where: { id: quoteId, tenantId },
+            select: QUOTE_SELECT,
+          });
+        }
+        if (quote.status !== QuoteStatus.DRAFT && !wasMarkedSentForDemo) {
+          throw new BadRequestException(
+            'Only draft or demo-sent quotes can be emailed',
+          );
+        }
+        if (this.isExpired(quote.validUntil)) {
+          throw new BadRequestException('Cannot send an expired quote');
+        }
+
+        await this.smtpMailService.send(this.buildCustomerEmail(quote));
+
+        return transaction.quote.update({
+          where: { id: quoteId },
+          data: {
+            status: QuoteStatus.SENT,
+            deliveryMode: QuoteDeliveryMode.SMTP,
+            sentAt: new Date(),
+          },
+          select: QUOTE_SELECT,
+        });
+      },
+      { timeout: 30000 },
+    );
+  }
+
+  async previewEmail(tenantId: string, quoteId: string) {
+    const quote = await this.prisma.quote.findFirst({
+      where: { id: quoteId, tenantId },
+      select: SEND_QUOTE_SELECT,
+    });
+    if (!quote) {
+      throw new NotFoundException('Quote not found');
+    }
+    if (
+      quote.status !== QuoteStatus.DRAFT &&
+      quote.status !== QuoteStatus.SENT
+    ) {
+      throw new BadRequestException('Only draft or sent quotes can be previewed');
+    }
+    if (
+      quote.status === QuoteStatus.DRAFT &&
+      this.isExpired(quote.validUntil)
+    ) {
+      throw new BadRequestException('Cannot preview an expired quote');
+    }
+
+    return {
+      ...this.buildCustomerEmail(quote),
+      smtpConfigured: this.smtpMailService.isConfigured(),
+    };
+  }
+
+  async markSentAsDemo(tenantId: string, quoteId: string) {
+    return this.prisma.$transaction(async (transaction) => {
+      const locked = await transaction.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "quotes"
+        WHERE "id" = ${quoteId} AND "tenant_id" = ${tenantId}
+        FOR UPDATE
+      `;
+      if (locked.length === 0) {
+        throw new NotFoundException('Quote not found');
+      }
+
+      const quote = await transaction.quote.findFirst({
+        where: { id: quoteId, tenantId },
+        select: QUOTE_SELECT,
+      });
+      if (!quote) {
+        throw new NotFoundException('Quote not found');
+      }
+      if (quote.status === QuoteStatus.SENT) {
+        return quote;
+      }
+      if (quote.status !== QuoteStatus.DRAFT) {
+        throw new BadRequestException('Only draft quotes can be marked sent');
+      }
+      if (this.isExpired(quote.validUntil)) {
+        throw new BadRequestException('Cannot send an expired quote');
+      }
+
+      return transaction.quote.update({
+        where: { id: quoteId },
+        data: {
+          status: QuoteStatus.SENT,
+          deliveryMode: QuoteDeliveryMode.DEMO,
+          sentAt: new Date(),
+        },
+        select: QUOTE_SELECT,
+      });
+    });
+  }
+
   async updateStatus(
     tenantId: string,
     quoteId: string,
@@ -138,15 +396,10 @@ export class QuotesService {
         return quote;
       }
 
-      const isSending = quote.status === QuoteStatus.DRAFT &&
-        status === QuoteStatus.SENT;
       const isDecision = quote.status === QuoteStatus.SENT &&
         (status === QuoteStatus.ACCEPTED || status === QuoteStatus.DECLINED);
-      if (!isSending && !isDecision) {
+      if (!isDecision) {
         throw new BadRequestException('Invalid quote status transition');
-      }
-      if (isSending && this.isExpired(quote.validUntil)) {
-        throw new BadRequestException('Cannot send an expired quote');
       }
       if (status === QuoteStatus.ACCEPTED && this.isExpired(quote.validUntil)) {
         throw new BadRequestException('Cannot accept an expired quote');
@@ -172,8 +425,7 @@ export class QuotesService {
         where: { id: quoteId },
         data: {
           status,
-          sentAt: isSending ? new Date() : undefined,
-          decidedAt: isDecision ? new Date() : undefined,
+          decidedAt: new Date(),
         },
         select: QUOTE_SELECT,
       });
@@ -200,9 +452,53 @@ export class QuotesService {
     return date;
   }
 
+  private getOfferQuoteValidUntil(
+    requestedValue: string | undefined,
+    providerValidUntil: Date | null,
+  ): Date {
+    const requested = this.getValidUntil(requestedValue);
+    if (!providerValidUntil || requested <= providerValidUntil) {
+      return requested;
+    }
+    if (requestedValue) {
+      throw new BadRequestException(
+        'Customer quote validity cannot exceed the provider offer validity',
+      );
+    }
+    return providerValidUntil;
+  }
+
   private isExpired(validUntil: Date): boolean {
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
     return validUntil < today;
+  }
+
+  private buildCustomerEmail(quote: QuoteWithEmailDetails) {
+    return {
+      to: quote.customer.email,
+      ...buildCustomerQuoteEmail({
+        quoteId: quote.id,
+        customerName: quote.customer.contactName || quote.customer.name,
+        currency: quote.currency,
+        validUntil: quote.validUntil,
+        terms: quote.terms,
+        subtotal: quote.subtotal.toString(),
+        taxTotal: quote.taxTotal.toString(),
+        total: quote.total.toString(),
+        lines: quote.lines.map((line) => ({
+          description: line.description,
+          quantity: line.quantity.toString(),
+          unit: line.unit,
+          unitPrice: line.unitPrice.toString(),
+          lineTotal: line.lineTotal.toString(),
+        })),
+        taxes: quote.taxes.map((tax) => ({
+          label: tax.label,
+          rate: tax.rate.toString(),
+          amount: tax.amount.toString(),
+        })),
+      }),
+    };
   }
 }

@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { InquiriesModule } from './inquiries/inquiries.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ProviderOffersModule } from './provider-offers/provider-offers.module.js';
 import { QuotesModule } from './quotes/quotes.module.js';
 import { SiteModule } from './site/site.module.js';
 import { ShipmentsModule } from './shipments/shipments.module.js';
@@ -17,6 +18,7 @@ import { ShipmentsModule } from './shipments/shipments.module.js';
     AuthModule,
     CustomersModule,
     InquiriesModule,
+    ProviderOffersModule,
     QuotesModule,
     ShipmentsModule,
     SiteModule,

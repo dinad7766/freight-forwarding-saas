@@ -1,11 +1,17 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import {
+  BadGatewayException,
+  INestApplication,
+  ValidationPipe,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
+import { vi } from 'vitest';
 import { AppModule } from './../src/app.module.js';
+import { SmtpMailService } from './../src/mail/smtp-mail.service.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import {
   DEMO_SITE_CONTENT,
@@ -19,11 +25,20 @@ describe('API (e2e)', () => {
   const createdTenantIds: string[] = [];
   const createdQuoteIds: string[] = [];
   const createdShipmentIds: string[] = [];
+  const createdProviderOfferIds: string[] = [];
+  const smtpSendMock = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(async () => {
+    smtpSendMock.mockReset().mockResolvedValue(undefined);
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(SmtpMailService)
+      .useValue({
+        send: smtpSendMock,
+        isConfigured: vi.fn().mockReturnValue(false),
+      })
+      .compile();
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
@@ -641,11 +656,16 @@ describe('API (e2e)', () => {
     await agent
       .patch(`/api/staff/quotes/${response.body.id}/status`)
       .send({ status: 'SENT' })
-      .expect(200)
+      .expect(400);
+    await agent
+      .post(`/api/staff/quotes/${response.body.id}/send`)
+      .expect(201)
       .expect(({ body }) => {
         expect(body.status).toBe('SENT');
+        expect(body.deliveryMode).toBe('SMTP');
         expect(body.sentAt).toEqual(expect.any(String));
       });
+    expect(smtpSendMock).toHaveBeenCalledOnce();
     await agent
       .patch(`/api/staff/quotes/${response.body.id}/status`)
       .send({ status: 'ACCEPTED' })
@@ -742,6 +762,258 @@ describe('API (e2e)', () => {
       });
   });
 
+  it('compares tenant provider offers, applies markup, and emails only customer pricing', async () => {
+      const prisma = app.get(PrismaService);
+      const tenant = await prisma.tenant.create({
+        data: {
+          slug: `provider-offers-e2e-${randomUUID()}`,
+          displayName: 'Provider Offers E2E Tenant',
+        },
+      });
+      const otherTenant = await prisma.tenant.create({
+        data: {
+          slug: `other-provider-offers-e2e-${randomUUID()}`,
+          displayName: 'Other Provider Offers E2E Tenant',
+        },
+      });
+      createdTenantIds.push(tenant.id, otherTenant.id);
+      const user = await prisma.appUser.create({
+        data: {
+          email: `provider-offers-${randomUUID()}@example.test`,
+          fullName: 'Provider Offers E2E Admin',
+          passwordHash: await hash('E2e-test-password-2026!', 4),
+          memberships: {
+            create: { tenantId: tenant.id, role: 'COMPANY_ADMIN' },
+          },
+        },
+      });
+      createdUserIds.push(user.id);
+      const inquiry = await prisma.inquiry.create({
+        data: {
+          tenantId: tenant.id,
+          name: 'Provider Offers Contact',
+          email: 'provider-contact@example.test',
+          company: 'Provider Offers Customer',
+          message: 'Compare provider offers and prepare a customer quote.',
+        },
+      });
+      const customer = await prisma.customer.create({
+        data: {
+          tenantId: tenant.id,
+          name: 'Provider Offers Customer',
+          contactName: 'Provider Offers Contact',
+          email: 'provider-contact@example.test',
+        },
+      });
+      await prisma.inquiry.update({
+        where: { id: inquiry.id },
+        data: { customerId: customer.id },
+      });
+      const otherInquiry = await prisma.inquiry.create({
+        data: {
+          tenantId: otherTenant.id,
+          name: 'Foreign Provider Contact',
+          email: 'foreign-provider@example.test',
+          message: 'Different tenant.',
+        },
+      });
+      const foreignOffer = await prisma.providerOffer.create({
+        data: {
+          tenantId: otherTenant.id,
+          inquiryId: otherInquiry.id,
+          providerName: 'Foreign Shipping Line',
+          currency: 'USD',
+          buyTotal: '700.00',
+        },
+      });
+      createdProviderOfferIds.push(foreignOffer.id);
+      const offerValidUntil = new Date();
+      offerValidUntil.setUTCDate(offerValidUntil.getUTCDate() + 60);
+      const offerValidUntilDate = offerValidUntil.toISOString().slice(0, 10);
+
+      const agent = request.agent(app.getHttpServer());
+      await agent
+        .post('/api/auth/dev/login')
+        .send({ email: user.email, password: 'E2e-test-password-2026!' })
+        .expect(201);
+
+      const firstOffer = await agent
+        .post(`/api/staff/inquiries/${inquiry.id}/provider-offers`)
+        .send({
+          providerName: 'North Ocean Line',
+          reference: 'NOL-101',
+          currency: 'USD',
+          buyTotal: 1200,
+          validUntil: offerValidUntilDate,
+          terms: 'Provider rate includes origin handling.',
+        })
+        .expect(201);
+      createdProviderOfferIds.push(firstOffer.body.id);
+      const selectedOffer = await agent
+        .post(`/api/staff/inquiries/${inquiry.id}/provider-offers`)
+        .send({
+          providerName: 'Blue Sea Shipping',
+          reference: 'BSS-202',
+          currency: 'USD',
+          buyTotal: 1000,
+          validUntil: offerValidUntilDate,
+        })
+        .expect(201);
+      createdProviderOfferIds.push(selectedOffer.body.id);
+      await agent
+        .get(`/api/staff/inquiries/${inquiry.id}/provider-offers`)
+        .expect(200)
+        .expect(({ body }) => {
+          expect(body).toHaveLength(2);
+          expect(body.map((offer: { id: string }) => offer.id)).toContain(
+            firstOffer.body.id,
+          );
+          expect(body.map((offer: { id: string }) => offer.id)).toContain(
+            selectedOffer.body.id,
+          );
+        });
+      await agent
+        .get(`/api/staff/inquiries/${otherInquiry.id}/provider-offers`)
+        .expect(404);
+      await agent
+        .post(`/api/staff/inquiries/${inquiry.id}/provider-offers`)
+        .send({
+          providerName: 'Invalid Provider',
+          currency: 'GBP',
+          buyTotal: 100,
+        })
+        .expect(400);
+
+      const quote = await agent
+        .post(`/api/staff/inquiries/${inquiry.id}/quotes/from-provider-offer`)
+        .send({
+          providerOfferId: foreignOffer.id,
+          description: 'Ocean freight service',
+          markupPercent: 15,
+        })
+        .expect(404);
+      expect(quote.body.message).toBe('Provider offer not found');
+
+      const customerQuote = await agent
+        .post(`/api/staff/inquiries/${inquiry.id}/quotes/from-provider-offer`)
+        .send({
+          providerOfferId: selectedOffer.body.id,
+          description: 'Ocean freight service',
+          markupPercent: 15,
+          taxes: [{ label: 'Service tax', rate: 5 }],
+        })
+        .expect(201);
+      createdQuoteIds.push(customerQuote.body.id);
+      expect(customerQuote.body).toMatchObject({
+        currency: 'USD',
+        status: 'DRAFT',
+        subtotal: '1150',
+        taxTotal: '57.5',
+        total: '1207.5',
+        buyCost: '1000',
+        markupPercent: '15',
+        providerOffer: {
+          id: selectedOffer.body.id,
+          providerName: 'Blue Sea Shipping',
+          buyTotal: '1000',
+        },
+        lines: [
+          {
+            description: 'Ocean freight service',
+            quantity: '1',
+            unitPrice: '1150',
+            lineTotal: '1150',
+          },
+        ],
+      });
+
+      smtpSendMock.mockRejectedValueOnce(
+        new BadGatewayException(
+          'SMTP could not send the quote email. The quote status was not changed.',
+        ),
+      );
+      await agent
+        .post(`/api/staff/quotes/${customerQuote.body.id}/send`)
+        .expect(502);
+      await agent
+        .get(`/api/staff/inquiries/${inquiry.id}/quotes`)
+        .expect(200)
+        .expect(({ body }) => {
+          expect(body[0].status).toBe('DRAFT');
+        });
+
+      await agent
+        .post(`/api/staff/quotes/${customerQuote.body.id}/send`)
+        .expect(201)
+        .expect(({ body }) => {
+          expect(body.status).toBe('SENT');
+          expect(body.sentAt).toEqual(expect.any(String));
+        });
+      expect(smtpSendMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          to: customer.email,
+          subject: expect.stringContaining('Transbest India'),
+          text: expect.stringContaining('Total: USD 1207.5'),
+        }),
+      );
+      const outgoingEmail = smtpSendMock.mock.calls.at(-1)?.[0];
+      expect(outgoingEmail.text).not.toContain('Blue Sea Shipping');
+      expect(outgoingEmail.text).not.toContain('1000');
+      await agent
+        .post(`/api/staff/quotes/${customerQuote.body.id}/send`)
+        .expect(201);
+      expect(smtpSendMock).toHaveBeenCalledTimes(2);
+
+      const demoQuote = await agent
+        .post(`/api/staff/inquiries/${inquiry.id}/quotes/from-provider-offer`)
+        .send({
+          providerOfferId: firstOffer.body.id,
+          description: 'Demo freight service',
+          markupPercent: 10,
+        })
+        .expect(201);
+      createdQuoteIds.push(demoQuote.body.id);
+      const preview = await agent
+        .get(`/api/staff/quotes/${demoQuote.body.id}/email-preview`)
+        .expect(200);
+      expect(preview.body).toMatchObject({
+        to: customer.email,
+        subject: expect.stringContaining('Transbest India'),
+        text: expect.stringContaining('Total: USD 1320'),
+        smtpConfigured: expect.any(Boolean),
+      });
+      expect(preview.body.text).not.toContain('North Ocean Line');
+      expect(preview.body.text).not.toContain('1200');
+
+      await agent
+        .post(`/api/staff/quotes/${demoQuote.body.id}/send-demo`)
+        .expect(201)
+        .expect(({ body }) => {
+          expect(body.status).toBe('SENT');
+          expect(body.deliveryMode).toBe('DEMO');
+          expect(body.sentAt).toEqual(expect.any(String));
+        });
+      await agent
+        .get(`/api/staff/quotes/${demoQuote.body.id}/email-preview`)
+        .expect(200)
+        .expect(({ body }) => {
+          expect(body.text).toContain('Total: USD 1320');
+        });
+      expect(smtpSendMock).toHaveBeenCalledTimes(2);
+      await agent
+        .post(`/api/staff/quotes/${demoQuote.body.id}/send`)
+        .expect(201)
+        .expect(({ body }) => {
+          expect(body.status).toBe('SENT');
+          expect(body.deliveryMode).toBe('SMTP');
+        });
+      expect(smtpSendMock).toHaveBeenCalledTimes(3);
+      await agent
+        .post(`/api/staff/quotes/${demoQuote.body.id}/send`)
+        .expect(201);
+      expect(smtpSendMock).toHaveBeenCalledTimes(3);
+  });
+
   it('does not allow non-admin members to edit or publish site content', async () => {
     const prisma = app.get(PrismaService);
     const tenant = await prisma.tenant.create({
@@ -800,6 +1072,12 @@ describe('API (e2e)', () => {
         where: { id: { in: createdQuoteIds } },
       });
       createdQuoteIds.length = 0;
+    }
+    if (createdProviderOfferIds.length > 0) {
+      await prisma.providerOffer.deleteMany({
+        where: { id: { in: createdProviderOfferIds } },
+      });
+      createdProviderOfferIds.length = 0;
     }
     if (createdUserIds.length > 0) {
       await prisma.appUser.deleteMany({

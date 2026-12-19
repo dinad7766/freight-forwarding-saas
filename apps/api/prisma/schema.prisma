@@ -8,16 +8,17 @@ datasource db {
 }
 
 model Tenant {
-  id          String       @id @default(uuid()) @db.Uuid
-  slug        String       @unique @db.VarChar(80)
-  displayName String       @map("display_name") @db.VarChar(160)
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  inquiries   Inquiry[]
-  memberships Membership[]
-  siteProfile SiteProfile?
-  customers   Customer[]
-  quotes      Quote[]
-  shipments   Shipment[]
+  id             String          @id @default(uuid()) @db.Uuid
+  slug           String          @unique @db.VarChar(80)
+  displayName    String          @map("display_name") @db.VarChar(160)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  inquiries      Inquiry[]
+  memberships    Membership[]
+  siteProfile    SiteProfile?
+  customers      Customer[]
+  quotes         Quote[]
+  shipments      Shipment[]
+  providerOffers ProviderOffer[]
 
   @@map("tenants")
 }
@@ -61,19 +62,20 @@ model Membership {
 }
 
 model Inquiry {
-  id         String        @id @default(uuid()) @db.Uuid
-  tenantId   String        @map("tenant_id") @db.Uuid
-  customerId String?       @map("customer_id") @db.Uuid
-  name       String        @db.VarChar(120)
-  email      String        @db.VarChar(254)
-  company    String?       @db.VarChar(160)
-  service    String?       @db.VarChar(40)
-  message    String        @db.VarChar(4000)
-  status     InquiryStatus @default(NEW)
-  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  tenant     Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  customer   Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  quotes     Quote[]
+  id             String          @id @default(uuid()) @db.Uuid
+  tenantId       String          @map("tenant_id") @db.Uuid
+  customerId     String?         @map("customer_id") @db.Uuid
+  name           String          @db.VarChar(120)
+  email          String          @db.VarChar(254)
+  company        String?         @db.VarChar(160)
+  service        String?         @db.VarChar(40)
+  message        String          @db.VarChar(4000)
+  status         InquiryStatus   @default(NEW)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer       Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  quotes         Quote[]
+  providerOffers ProviderOffer[]
 
   @@index([tenantId, createdAt])
   @@index([tenantId, customerId])
@@ -97,31 +99,56 @@ model Customer {
 }
 
 model Quote {
-  id         String         @id @default(uuid()) @db.Uuid
-  tenantId   String         @map("tenant_id") @db.Uuid
-  inquiryId  String         @map("inquiry_id") @db.Uuid
-  customerId String         @map("customer_id") @db.Uuid
-  currency   QuoteCurrency
-  status     QuoteStatus    @default(DRAFT)
-  validUntil DateTime       @map("valid_until") @db.Date
-  terms      String?        @db.VarChar(4000)
-  subtotal   Decimal        @db.Decimal(16, 2)
-  taxTotal   Decimal        @map("tax_total") @db.Decimal(16, 2)
-  total      Decimal        @db.Decimal(16, 2)
-  sentAt     DateTime?      @map("sent_at") @db.Timestamptz(6)
-  decidedAt  DateTime?      @map("decided_at") @db.Timestamptz(6)
-  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
-  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  inquiry    Inquiry        @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
-  customer   Customer       @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  lines      QuoteLine[]
-  taxes      QuoteTaxLine[]
-  shipment   Shipment?
+  id              String             @id @default(uuid()) @db.Uuid
+  tenantId        String             @map("tenant_id") @db.Uuid
+  inquiryId       String             @map("inquiry_id") @db.Uuid
+  customerId      String             @map("customer_id") @db.Uuid
+  providerOfferId String?            @map("provider_offer_id") @db.Uuid
+  currency        QuoteCurrency
+  status          QuoteStatus        @default(DRAFT)
+  deliveryMode    QuoteDeliveryMode? @map("delivery_mode")
+  validUntil      DateTime           @map("valid_until") @db.Date
+  terms           String?            @db.VarChar(4000)
+  subtotal        Decimal            @db.Decimal(16, 2)
+  taxTotal        Decimal            @map("tax_total") @db.Decimal(16, 2)
+  total           Decimal            @db.Decimal(16, 2)
+  buyCost         Decimal?           @map("buy_cost") @db.Decimal(16, 2)
+  markupPercent   Decimal?           @map("markup_percent") @db.Decimal(7, 4)
+  sentAt          DateTime?          @map("sent_at") @db.Timestamptz(6)
+  decidedAt       DateTime?          @map("decided_at") @db.Timestamptz(6)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant          Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  inquiry         Inquiry            @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  customer        Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  providerOffer   ProviderOffer?     @relation(fields: [providerOfferId], references: [id], onDelete: Restrict)
+  lines           QuoteLine[]
+  taxes           QuoteTaxLine[]
+  shipment        Shipment?
 
   @@index([tenantId, createdAt])
   @@index([tenantId, inquiryId])
+  @@index([tenantId, providerOfferId])
   @@map("quotes")
+}
+
+model ProviderOffer {
+  id           String        @id @default(uuid()) @db.Uuid
+  tenantId     String        @map("tenant_id") @db.Uuid
+  inquiryId    String        @map("inquiry_id") @db.Uuid
+  providerName String        @map("provider_name") @db.VarChar(160)
+  reference    String?       @db.VarChar(160)
+  currency     QuoteCurrency
+  buyTotal     Decimal       @map("buy_total") @db.Decimal(16, 2)
+  validUntil   DateTime?     @map("valid_until") @db.Date
+  terms        String?       @db.VarChar(4000)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  inquiry      Inquiry       @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  quotes       Quote[]
+
+  @@index([tenantId, inquiryId, createdAt])
+  @@map("provider_offers")
 }
 
 model QuoteLine {
@@ -174,6 +201,11 @@ enum QuoteStatus {
   SENT
   ACCEPTED
   DECLINED
+}
+
+enum QuoteDeliveryMode {
+  SMTP
+  DEMO
 }
 
 enum InquiryStatus {

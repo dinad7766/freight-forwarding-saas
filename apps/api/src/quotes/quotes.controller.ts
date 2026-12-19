@@ -16,6 +16,7 @@ import type {
   AuthenticatedUser,
 } from '../auth/auth.types.js';
 import { CreateQuoteDto } from './dto/create-quote.dto.js';
+import { CreateQuoteFromOfferDto } from './dto/create-quote-from-offer.dto.js';
 import { UpdateQuoteStatusDto } from './dto/update-quote-status.dto.js';
 import { QuotesService } from './quotes.service.js';
 
@@ -46,6 +47,56 @@ export class QuotesController {
       this.getUser(request).tenant.id,
       inquiryId,
       quote,
+    );
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('api/staff/inquiries/:inquiryId/quotes/from-provider-offer')
+  createFromProviderOffer(
+    @Req() request: AuthenticatedRequest,
+    @Param('inquiryId', ParseUUIDPipe) inquiryId: string,
+    @Body() quote: CreateQuoteFromOfferDto,
+  ) {
+    return this.quotesService.createFromProviderOffer(
+      this.getUser(request).tenant.id,
+      inquiryId,
+      quote,
+    );
+  }
+
+  @UseGuards(AuthGuard)
+  @Get('api/staff/quotes/:quoteId/email-preview')
+  previewEmail(
+    @Req() request: AuthenticatedRequest,
+    @Param('quoteId', ParseUUIDPipe) quoteId: string,
+  ) {
+    return this.quotesService.previewEmail(
+      this.getUser(request).tenant.id,
+      quoteId,
+    );
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('api/staff/quotes/:quoteId/send')
+  sendByEmail(
+    @Req() request: AuthenticatedRequest,
+    @Param('quoteId', ParseUUIDPipe) quoteId: string,
+  ) {
+    return this.quotesService.sendByEmail(
+      this.getUser(request).tenant.id,
+      quoteId,
+    );
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('api/staff/quotes/:quoteId/send-demo')
+  markSentAsDemo(
+    @Req() request: AuthenticatedRequest,
+    @Param('quoteId', ParseUUIDPipe) quoteId: string,
+  ) {
+    return this.quotesService.markSentAsDemo(
+      this.getUser(request).tenant.id,
+      quoteId,
     );
   }
 

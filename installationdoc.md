@@ -12,6 +12,10 @@ application work completed so far. The general project roadmap is in
   is running on `localhost:5432`.
 - The local database `freight_forwarding_dev` exists. Its schema has been
   migrated and the demo `transbest` tenant has been seeded.
+- Staff can compare provider buy offers, create a percentage-marked-up customer
+  quote, preview the customer message, and mark it sent in demo mode without
+  sending email. SMTP settings are optional; configure them locally to enable
+  real email delivery.
 - Workspace dependencies are installed. Local API settings are in
   `apps/api/.env`, which is ignored by Git; the shareable template is
   `apps/api/.env.example`.
@@ -59,6 +63,13 @@ random value of at least 32 characters, and set a unique
 `DEMO_ADMIN_PASSWORD` of at least 12 characters. This seed password is for the
 local demo account only; do not reuse it for another service.
 
+To enable real quote email delivery, configure `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_SECURE` (`true` or `false`), `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM` in
+the same ignored local `.env` file. Keep SMTP credentials private and do not
+commit them. Without complete SMTP settings, the quote page still previews the
+message and can mark the quote sent for demo tracking; it clearly indicates
+that no email was delivered.
+
 Then apply the migrations and seed the demo tenant:
 
 ```sh
@@ -101,9 +112,17 @@ health response.
 - A tenant-scoped customer directory with customer creation and inquiry linking.
 - Staff can create a customer from an inquiry or link an existing customer;
   original inquiry details remain unchanged.
-- Staff can create manual quotes for linked inquiries in USD or INR, with a
-  30-day default validity, line-item totals, staff-entered tax rates, and
-  sent/accepted/declined statuses. Marking a quote sent does not email it.
+- Staff can record multiple provider offers for a linked inquiry, compare
+  provider/currency/buy totals, and create customer quotes with a percentage
+  markup on the selected buy cost. The first version does not convert currency;
+  each customer quote uses the selected provider offer's currency.
+- Staff can also create manual quotes in USD or INR, with line-item totals,
+  staff-entered tax rates, and a 30-day default validity. Draft quotes show an
+  email preview before staff can mark them sent in demo mode or send via
+  configured SMTP. The Send email button is disabled until SMTP is configured.
+  Demo mode does not deliver email; a demo-sent quote can be emailed later after
+  SMTP is configured. Delivery failures preserve the quote's existing status.
+  Customer emails contain sell pricing, not provider names, buy costs, or markup.
 - Quote tax amounts are calculated from the quote subtotal; tax applicability
   and rates must be confirmed by finance staff. Automatic GST/tax rules are not
   implemented.
@@ -162,7 +181,9 @@ the list is stale. The application tables are:
 - `customers` — tenant-scoped customer and primary-contact records.
 - `inquiries` — receives submissions from the local website form.
 - `quotes`, `quote_lines`, and `quote_tax_lines` — customer-linked manual quote
-  snapshots and staff-recorded decisions.
+- snapshots and staff-recorded decisions; `provider_offers` stores tenant-
+  scoped buying offers, and quotes retain the selected offer and cost/markup
+  snapshot for internal staff use.
 - `shipments` — one tenant-scoped job per accepted quote, retaining the quote
   as the commercial source.
 - `site_profiles` — stores tenant-scoped draft and published website content.
@@ -197,36 +218,66 @@ iPhone or Android device test has been completed yet.
 - `npm run build` — web and API builds passed.
 - `npm run lint` — both workspaces passed.
 - `npm run test:api:unit` — API unit tests passed.
-- `npm run test:api:e2e` — all 11 API end-to-end tests passed, covering
+- `npm run test:api:e2e` — all 12 API end-to-end tests passed, covering
   sign-in, tenant scoping, draft/publish visibility, role restrictions, and
-  inquiry status updates, customer creation/linking, quote totals and decisions,
-  accepted-quote conversion, idempotency, quote retention, and shipment tenant
-  isolation.
+  inquiry status updates, customer creation/linking, provider-offer comparison
+  and tenant isolation, markup and quote totals, email-preview privacy,
+  demo-send without delivery, mocked SMTP success/failure, accepted-quote
+  conversion, idempotency, and shipment tenant isolation.
 - `npm run test:web` — web component and page tests passed, covering public
   published content, inquiry submission, login, inbox status updates, and site
-  publishing, customer creation/linking, quote creation/decisions, and shipment
+  publishing, customer creation/linking, provider-offer comparison, marked-up
+  quote creation, email preview/demo-send, quote decisions, and shipment
   conversion/listing.
-- Latest `npm test` run — all 27 tests passed across API unit, API end-to-end,
-  and web suites.
+- Latest `npm test` run — all 33 tests passed: 7 API unit, 12 API end-to-end,
+  and 14 web tests.
 - `npm run db:migrate` and `npm run db:seed` — applied the migrations and
   seeded the demo tenant, staff account, and starter site profile.
 - `npm audit --omit=dev` — no production dependency advisories reported.
 - Browser smoke test — submitted an inquiry and confirmed it was saved; test
   rows were removed afterward.
+- Browser end-to-end walkthrough — submitted an inquiry, created its customer,
+  compared provider offers, created a USD 1,380 quote from a USD 1,200 buy cost
+  with 15% markup, delivered it to a local-only SMTP test sink, recorded
+  acceptance, and created a shipment job. The walkthrough account and test
+  records remain in the development database for inspection; no external email
+  was sent.
+- The current quote screen previews the complete message and offers a clearly
+  labeled demo-only sent action when SMTP is not configured. This action never
+  sends mail. A demo-sent quote can still be emailed later after SMTP is
+  configured; successful delivery updates its delivery status.
+- Real SMTP delivery has not been tested; configure local SMTP settings before
+  attempting to send an actual customer email. Automated send tests mock SMTP.
 
 ## What comes next
 
-Customer records, inquiry linking, manual quotes, and accepted-quote-to-job
-conversion are implemented. Next, confirm operational requirements and build
-ocean routing, bookings, milestones, and documents as detailed in
-[freight-forwarding-SaaS.md](./freight-forwarding-SaaS.md). Keep end-to-end
-data in `freight_forwarding_test`.
+Customer records, inquiry linking, provider-cost and manual quotes, quote
+preview/demo-sent tracking, and accepted-quote-to-job conversion are
+implemented. SMTP delivery is optional. Next, confirm
+operational requirements and build ocean routing, bookings, milestones, and
+documents as detailed in [freight-forwarding-SaaS.md](./freight-forwarding-SaaS.md).
+Keep end-to-end data in `freight_forwarding_test`.
 
 Expanded shipment operations follow this slice. LCL allocation, customs
 responsibility, milestones/documents, and accounting rules need confirmation
 before those features. Production OIDC, hosting, file storage, and public-form
 abuse controls also remain undecided or incomplete. CI and persistent
 test-result history are on the backlog, not currently configured.
+
+## Next-session handoff
+
+1. Confirm supported ocean lanes, FCL container types, LCL measurement units,
+   minimums/rounding and cost allocation, booking cutoffs, required shipment
+   parties and documents, customs/CHA responsibility, and Incoterms.
+2. Implement shipment cargo/parties, FCL and LCL bookings/consolidations,
+   milestones, customs responsibility, and private documents with tenant-scoped
+   API/UI tests.
+3. Define customer-visible tracking/document permissions, then implement the
+   customer portal.
+4. Confirm accounting rules with finance before implementing the ledger,
+   shipment margin, and P&L. Address production identity, hosting/storage,
+   public-form abuse controls, SMTP verification, CI, monitoring, and backups
+   as release-readiness work.
 
 ## Test suite commands
 

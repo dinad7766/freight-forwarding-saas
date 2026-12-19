@@ -36,3 +36,13 @@ export function calculateQuoteAmounts(
     total: subtotal.add(taxTotal),
   };
 }
+
+export function calculateMarkedUpPrice(
+  buyTotal: string | number,
+  markupPercent: string | number,
+) {
+  return new Prisma.Decimal(buyTotal)
+    .mul(new Prisma.Decimal(100).add(markupPercent))
+    .div(100)
+    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+}
