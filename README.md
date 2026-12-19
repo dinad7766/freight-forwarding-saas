@@ -69,6 +69,8 @@ privacy controls.
 - Manual quotes linked to customer inquiries, with USD/INR currency,
   quantity-based line items, staff-entered tax rates, and sent/accepted/declined
   status tracking.
+- Tenant-scoped shipment jobs created from accepted quotes; each quote can be
+  converted once, and its original commercial details remain linked.
 - Company-admin website copy/service editing with draft and publish separation.
 - No analytics dashboard or report graphs are implemented yet.
 - Production identity, image uploads, custom domains, and tenant-admin user
@@ -76,10 +78,11 @@ privacy controls.
 - Replace the clearly labeled demo copy and styling with Transbest-approved
   business information, logo, and photos before publishing.
 
-The next product slice is converting an accepted quote into a shipment/job,
-then implementing the confirmed ocean operations workflow. See the roadmap for
-remaining decisions and test expectations. Quote tax lines use staff-entered
-rates and do not automatically determine GST or other statutory tax rules.
+The next product slice is implementing the confirmed ocean operations workflow.
+Shipment routing, bookings, milestones, and documents are not implemented yet.
+See the roadmap for remaining decisions and test expectations. Quote tax lines
+use staff-entered rates and do not automatically determine GST or other
+statutory tax rules.
 
 ## Test suite
 

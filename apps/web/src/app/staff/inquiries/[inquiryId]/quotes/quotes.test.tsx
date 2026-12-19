@@ -17,7 +17,10 @@ const inquiry = {
   customer: { id: "customer-id", name: "Example Logistics" },
 };
 
-function quote(status: "DRAFT" | "SENT" | "ACCEPTED" = "DRAFT") {
+function quote(
+  status: "DRAFT" | "SENT" | "ACCEPTED" = "DRAFT",
+  shipment: { id: string; createdAt: string } | null = null,
+) {
   return {
     id: "quote-id",
     currency: "USD",
@@ -30,6 +33,7 @@ function quote(status: "DRAFT" | "SENT" | "ACCEPTED" = "DRAFT") {
     sentAt: status === "DRAFT" ? null : "2026-12-19T12:00:00.000Z",
     decidedAt: status === "ACCEPTED" ? "2026-12-19T12:01:00.000Z" : null,
     createdAt: "2026-12-19T12:00:00.000Z",
+    shipment,
     customer: { id: "customer-id", name: "Example Logistics" },
     lines: [
       {
@@ -74,6 +78,15 @@ describe("staff inquiry quotes", () => {
             status: "SENT" | "ACCEPTED";
           };
           return { ok: true, json: async () => quote(body.status) };
+        }
+        if (url.endsWith("/shipment") && options?.method === "POST") {
+          return {
+            ok: true,
+            json: async () => ({
+              id: "shipment-id",
+              createdAt: "2026-12-19T12:02:00.000Z",
+            }),
+          };
         }
         return { ok: false };
       },
@@ -130,6 +143,21 @@ describe("staff inquiry quotes", () => {
     expect(await screen.findByText(/SENT · Valid until/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Record accepted" }));
     expect(await screen.findByText(/ACCEPTED · Valid until/)).toBeInTheDocument();
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(5));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create shipment/job" }),
+    );
+    expect(
+      await screen.findByText(
+        "Shipment job shipment-id is linked to this quote.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "View shipment job" }),
+    ).toHaveAttribute("href", "/staff/shipments");
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/staff/quotes/quote-id/shipment"),
+      expect.objectContaining({ method: "POST" }),
+    );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(6));
   });
 });

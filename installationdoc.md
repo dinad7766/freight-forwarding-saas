@@ -107,6 +107,9 @@ health response.
 - Quote tax amounts are calculated from the quote subtotal; tax applicability
   and rates must be confirmed by finance staff. Automatic GST/tax rules are not
   implemented.
+- Staff can convert an accepted quote into one tenant-scoped shipment job and
+  view the job with its original quote, customer, and inquiry. The accepted
+  quote remains unchanged.
 - A company-admin editor for website copy and services, with private drafts and
   an explicit publish action.
 - The public site reads published content only; saved drafts stay private.
@@ -160,6 +163,8 @@ the list is stale. The application tables are:
 - `inquiries` — receives submissions from the local website form.
 - `quotes`, `quote_lines`, and `quote_tax_lines` — customer-linked manual quote
   snapshots and staff-recorded decisions.
+- `shipments` — one tenant-scoped job per accepted quote, retaining the quote
+  as the commercial source.
 - `site_profiles` — stores tenant-scoped draft and published website content.
 - `_prisma_migrations` — records applied schema migrations.
 
@@ -178,8 +183,8 @@ In a `psql` terminal, list application tables with:
 \dt public.*
 ```
 
-Logo/photo uploads, custom domains, customer portal, shipment operations, and
-finance features have not been implemented.
+Logo/photo uploads, custom domains, ocean routing/bookings/milestones/documents,
+customer portal, and finance features have not been implemented.
 Confirm Transbest-approved copy, logo, photos, and contact details before
 publishing or presenting this as the company's live website.
 
@@ -194,12 +199,14 @@ iPhone or Android device test has been completed yet.
 - `npm run test:api:unit` — API unit tests passed.
 - `npm run test:api:e2e` — all 11 API end-to-end tests passed, covering
   sign-in, tenant scoping, draft/publish visibility, role restrictions, and
-  inquiry status updates, customer creation/linking, quote totals, and decision
-  transitions.
+  inquiry status updates, customer creation/linking, quote totals and decisions,
+  accepted-quote conversion, idempotency, quote retention, and shipment tenant
+  isolation.
 - `npm run test:web` — web component and page tests passed, covering public
   published content, inquiry submission, login, inbox status updates, and site
-  publishing, customer creation/linking, and quote creation/decisions.
-- Latest `npm test` run — all 26 tests passed across API unit, API end-to-end,
+  publishing, customer creation/linking, quote creation/decisions, and shipment
+  conversion/listing.
+- Latest `npm test` run — all 27 tests passed across API unit, API end-to-end,
   and web suites.
 - `npm run db:migrate` and `npm run db:seed` — applied the migrations and
   seeded the demo tenant, staff account, and starter site profile.
@@ -209,18 +216,17 @@ iPhone or Android device test has been completed yet.
 
 ## What comes next
 
-Customer records, inquiry linking, and the first manual quote workflow are
-implemented. Next, convert an accepted quote into a shipment/job, then build
-ocean operations after confirming required fields and workflows in
-[freight-forwarding-SaaS.md](./freight-forwarding-SaaS.md). Add conversion
-tests that preserve the accepted quote snapshot and verify tenant isolation.
-Keep end-to-end data in `freight_forwarding_test`.
+Customer records, inquiry linking, manual quotes, and accepted-quote-to-job
+conversion are implemented. Next, confirm operational requirements and build
+ocean routing, bookings, milestones, and documents as detailed in
+[freight-forwarding-SaaS.md](./freight-forwarding-SaaS.md). Keep end-to-end
+data in `freight_forwarding_test`.
 
-Shipment operations follow this slice. LCL allocation, customs responsibility,
-milestones/documents, and accounting rules need confirmation before those
-features. Production OIDC, hosting, file storage, and public-form abuse
-controls also remain undecided or incomplete. CI and persistent test-result
-history are on the backlog, not currently configured.
+Expanded shipment operations follow this slice. LCL allocation, customs
+responsibility, milestones/documents, and accounting rules need confirmation
+before those features. Production OIDC, hosting, file storage, and public-form
+abuse controls also remain undecided or incomplete. CI and persistent
+test-result history are on the backlog, not currently configured.
 
 ## Test suite commands
 

@@ -18,6 +18,7 @@ describe('API (e2e)', () => {
   const createdUserIds: string[] = [];
   const createdTenantIds: string[] = [];
   const createdQuoteIds: string[] = [];
+  const createdShipmentIds: string[] = [];
 
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -635,6 +636,9 @@ describe('API (e2e)', () => {
       .send({ status: 'ACCEPTED' })
       .expect(400);
     await agent
+      .post(`/api/staff/quotes/${response.body.id}/shipment`)
+      .expect(400);
+    await agent
       .patch(`/api/staff/quotes/${response.body.id}/status`)
       .send({ status: 'SENT' })
       .expect(200)
@@ -650,6 +654,30 @@ describe('API (e2e)', () => {
         expect(body.status).toBe('ACCEPTED');
         expect(body.decidedAt).toEqual(expect.any(String));
         expect(body.total).toBe('270.23');
+      });
+    const shipmentResponse = await agent
+      .post(`/api/staff/quotes/${response.body.id}/shipment`)
+      .expect(201);
+    createdShipmentIds.push(shipmentResponse.body.id);
+    expect(shipmentResponse.body).toMatchObject({
+      id: expect.any(String),
+      createdAt: expect.any(String),
+      quote: {
+        id: response.body.id,
+        currency: 'INR',
+        total: '270.23',
+        inquiry: {
+          id: inquiry.id,
+          name: 'Quote Contact',
+        },
+        customer: { id: customer.id, name: 'Quote Customer' },
+      },
+    });
+    await agent
+      .post(`/api/staff/quotes/${response.body.id}/shipment`)
+      .expect(201)
+      .expect(({ body }) => {
+        expect(body.id).toBe(shipmentResponse.body.id);
       });
     await agent
       .patch(`/api/staff/quotes/${response.body.id}/status`)
@@ -671,12 +699,47 @@ describe('API (e2e)', () => {
       .patch(`/api/staff/quotes/${foreignQuote.id}/status`)
       .send({ status: 'SENT' })
       .expect(404);
+    await agent
+      .post(`/api/staff/quotes/${foreignQuote.id}/shipment`)
+      .expect(404);
+
+    await prisma.quote.update({
+      where: { id: foreignQuote.id },
+      data: { status: 'ACCEPTED' },
+    });
+    const foreignShipment = await prisma.shipment.create({
+      data: { tenantId: otherTenant.id, quoteId: foreignQuote.id },
+    });
+    createdShipmentIds.push(foreignShipment.id);
+    await agent
+      .get('/api/staff/shipments')
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.map((shipment: { id: string }) => shipment.id)).toEqual([
+          shipmentResponse.body.id,
+        ]);
+      });
 
     const unchangedInquiry = await prisma.inquiry.findUniqueOrThrow({
       where: { id: inquiry.id },
     });
     expect(unchangedInquiry.message).toBe('Preserve this request with the quote.');
     expect(unchangedInquiry.customerId).toBe(customer.id);
+    await agent
+      .get(`/api/staff/inquiries/${inquiry.id}/quotes`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body[0]).toMatchObject({
+          id: response.body.id,
+          status: 'ACCEPTED',
+          subtotal: '251.38',
+          taxTotal: '18.85',
+          total: '270.23',
+          shipment: { id: shipmentResponse.body.id },
+          lines: response.body.lines,
+          taxes: response.body.taxes,
+        });
+      });
   });
 
   it('does not allow non-admin members to edit or publish site content', async () => {
@@ -718,6 +781,7 @@ describe('API (e2e)', () => {
   it('rejects staff requests without an authenticated session', async () => {
     await request(app.getHttpServer()).get('/api/staff/me').expect(401);
     await request(app.getHttpServer()).get('/api/staff/customers').expect(401);
+    await request(app.getHttpServer()).get('/api/staff/shipments').expect(401);
   });
 
   afterEach(async () => {
@@ -725,6 +789,12 @@ describe('API (e2e)', () => {
       return;
     }
     const prisma = app.get(PrismaService);
+    if (createdShipmentIds.length > 0) {
+      await prisma.shipment.deleteMany({
+        where: { id: { in: createdShipmentIds } },
+      });
+      createdShipmentIds.length = 0;
+    }
     if (createdQuoteIds.length > 0) {
       await prisma.quote.deleteMany({
         where: { id: { in: createdQuoteIds } },

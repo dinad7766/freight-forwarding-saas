@@ -38,6 +38,9 @@ const QUOTE_SELECT = {
     orderBy: { sortOrder: 'asc' as const },
     select: { id: true, label: true, rate: true, amount: true },
   },
+  shipment: {
+    select: { id: true, createdAt: true },
+  },
 } as const;
 
 @Injectable()

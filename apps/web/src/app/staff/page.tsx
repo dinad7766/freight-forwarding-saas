@@ -125,6 +125,11 @@ export default function StaffHomePage() {
                 <strong>Customers</strong>
                 <small>Manage customer records ↗</small>
               </Link>
+              <Link className="staff-tool-link" href="/staff/shipments">
+                <span>OPERATIONS</span>
+                <strong>Shipment jobs</strong>
+                <small>View jobs created from accepted quotes ↗</small>
+              </Link>
               {user.role === "COMPANY_ADMIN" && (
                 <Link className="staff-tool-link" href="/staff/site">
                   <span>PUBLIC WEBSITE</span>
@@ -134,8 +139,9 @@ export default function StaffHomePage() {
               )}
             </div>
             <p className="auth-warning">
-              Shipment operations, customer portal access, and email
-              notifications are not implemented in this local preview.
+              Routing, bookings, milestones, shipment documents, customer
+              portal access, and email notifications are not implemented in
+              this local preview.
             </p>
           </>
         ) : (

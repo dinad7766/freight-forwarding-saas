@@ -36,6 +36,11 @@ interface QuoteTaxLine {
   amount: string;
 }
 
+interface StaffShipment {
+  id: string;
+  createdAt: string;
+}
+
 interface StaffQuote {
   id: string;
   currency: QuoteCurrency;
@@ -48,6 +53,7 @@ interface StaffQuote {
   sentAt: string | null;
   decidedAt: string | null;
   createdAt: string;
+  shipment: StaffShipment | null;
   customer: { id: string; name: string };
   lines: QuoteLine[];
   taxes: QuoteTaxLine[];
@@ -105,6 +111,10 @@ function isStaffQuote(value: unknown): value is StaffQuote {
     (typeof quote.sentAt === "string" || quote.sentAt === null) &&
     (typeof quote.decidedAt === "string" || quote.decidedAt === null) &&
     typeof quote.createdAt === "string" &&
+    (quote.shipment === null ||
+      (typeof quote.shipment === "object" &&
+        typeof quote.shipment.id === "string" &&
+        typeof quote.shipment.createdAt === "string")) &&
     typeof quote.customer === "object" &&
     quote.customer !== null &&
     typeof quote.customer.id === "string" &&
@@ -127,6 +137,17 @@ function isStaffQuote(value: unknown): value is StaffQuote {
         typeof tax.rate === "string" &&
         typeof tax.amount === "string",
     )
+  );
+}
+
+function isStaffShipment(value: unknown): value is StaffShipment {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    "createdAt" in value &&
+    typeof value.createdAt === "string"
   );
 }
 
@@ -320,6 +341,41 @@ export default function StaffInquiryQuotesPage({
         current.map((quote) => (quote.id === quoteId ? body : quote)),
       );
       setMessage(`Quote marked ${status.toLowerCase()}.`);
+    } catch {
+      setMessage("Could not reach the local API. Make sure it is running.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createShipment(quoteId: string) {
+    setBusy(true);
+    try {
+      const response = await fetch(
+        `${API_URL}/api/staff/quotes/${encodeURIComponent(quoteId)}/shipment`,
+        { method: "POST", credentials: "include" },
+      );
+      if (response.status === 401) {
+        router.replace("/staff/login");
+        return;
+      }
+      if (!response.ok) {
+        setMessage("The shipment job could not be created from this quote.");
+        return;
+      }
+      const body: unknown = await response.json();
+      if (!isStaffShipment(body)) {
+        setMessage("The API returned invalid shipment data.");
+        return;
+      }
+      setQuotes((current) =>
+        current.map((quote) =>
+          quote.id === quoteId
+            ? { ...quote, shipment: { id: body.id, createdAt: body.createdAt } }
+            : quote,
+        ),
+      );
+      setMessage("Shipment job created from the accepted quote.");
     } catch {
       setMessage("Could not reach the local API. Make sure it is running.");
     } finally {
@@ -663,6 +719,21 @@ export default function StaffInquiryQuotesPage({
                         </button>
                       </>
                     )}
+                    {quote.status === "ACCEPTED" &&
+                      (quote.shipment ? (
+                        <Link className="button-publish" href="/staff/shipments">
+                          View shipment job
+                        </Link>
+                      ) : (
+                        <button
+                          className="button-publish"
+                          disabled={busy}
+                          onClick={() => void createShipment(quote.id)}
+                          type="button"
+                        >
+                          Create shipment/job
+                        </button>
+                      ))}
                   </div>
                 </header>
                 <ul className="quote-detail-list">
@@ -687,6 +758,11 @@ export default function StaffInquiryQuotesPage({
                 </p>
                 {quote.terms && (
                   <p className="quote-terms">{quote.terms}</p>
+                )}
+                {quote.shipment && (
+                  <p className="quote-terms">
+                    Shipment job {quote.shipment.id} is linked to this quote.
+                  </p>
                 )}
               </article>
             ))}

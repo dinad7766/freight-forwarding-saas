@@ -8,6 +8,7 @@ import { InquiriesModule } from './inquiries/inquiries.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { QuotesModule } from './quotes/quotes.module.js';
 import { SiteModule } from './site/site.module.js';
+import { ShipmentsModule } from './shipments/shipments.module.js';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { SiteModule } from './site/site.module.js';
     CustomersModule,
     InquiriesModule,
     QuotesModule,
+    ShipmentsModule,
     SiteModule,
   ],
   controllers: [AppController],
