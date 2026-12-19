@@ -1,0 +1,21 @@
+{
+  "name": "freight-forwarding-saas",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
+  "overrides": {
+    "effect": "3.22.1",
+    "minimatch@^11": "11.0.19"
+  },
+  "scripts": {
+    "dev:web": "npm run dev --workspace @transbest/web",
+    "dev:api": "npm run start:dev --workspace @transbest/api",
+    "build": "npm run build --workspace @transbest/web && npm run build --workspace @transbest/api",
+    "lint": "npm run lint --workspace @transbest/web && npm run lint --workspace @transbest/api",
+    "test": "npm run test --workspace @transbest/api",
+    "db:migrate": "npm run db:migrate --workspace @transbest/api",
+    "db:seed": "npm run db:seed --workspace @transbest/api"
+  }
+}
