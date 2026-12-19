@@ -26,6 +26,7 @@ Requirements: Node.js 24 LTS (or a compatible current LTS), npm, and PostgreSQL 
 
    ```sh
    createdb freight_forwarding_dev
+   createdb freight_forwarding_test
    ```
 
 3. Copy `apps/api/.env.example` to `apps/api/.env`. Set `DATABASE_URL` to your
@@ -57,7 +58,8 @@ privacy controls.
 
 ## Current scope
 
-- The current implementation is committed locally and has not been pushed.
+- Application features are committed locally in `728225c` and have not been
+  pushed; the new automated test-suite additions are still uncommitted.
 - Public single-tenant microsite preview with a quote-inquiry form.
 - API validation and PostgreSQL persistence for public inquiries.
 - Local-development-only staff sign-in and tenant membership.
@@ -67,3 +69,15 @@ privacy controls.
   management are not implemented yet.
 - Replace the clearly labeled demo copy and styling with Transbest-approved
   business information, logo, and photos before publishing.
+
+## Test suite
+
+Tests are separated by workspace and layer: API unit tests, API end-to-end
+tests against local PostgreSQL, and web component/page tests. Run one area with
+`npm run test:api:unit`, `npm run test:api:e2e`, or `npm run test:web`. Run all
+three with `npm test` (equivalent to `npm run test:all`). The full suite
+requires local PostgreSQL and the separate `freight_forwarding_test` database.
+The API end-to-end runner applies migrations and seeds that test database; it
+refuses to run against a non-local PostgreSQL server and leaves the development
+database untouched. Results currently appear in the terminal only; CI and
+persistent test-history reports are deferred backlog work.

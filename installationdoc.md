@@ -18,7 +18,8 @@ application work completed so far. The general project roadmap is in
 - Initial application code was committed as `e2d5ab5`
   (`Build Transbest microsite foundation`), with setup documentation pushed in
   `57fe10d`. Staff authentication, site editing, and the inquiry inbox have
-  since been committed locally; that commit has not been pushed.
+  since been committed locally as `728225c`; that commit has not been pushed.
+  The new automated test-suite additions are currently uncommitted.
 - Local smoke checks have confirmed the web app and API respond. If the browser
   reports `ERR_CONNECTION_REFUSED`, start the servers using the commands below.
 
@@ -46,6 +47,7 @@ Create the local database if it does not already exist:
 
 ```sh
 createdb freight_forwarding_dev
+createdb freight_forwarding_test
 ```
 
 Copy the environment template:
@@ -179,10 +181,15 @@ iPhone or Android device test has been completed yet.
 
 - `npm run build` — web and API builds passed.
 - `npm run lint` — both workspaces passed.
-- `npm test` — API unit test passed.
-- `npm run test:e2e --workspace @transbest/api` — all 9 API end-to-end tests
-  passed, covering sign-in, tenant scoping, draft/publish visibility, role
-  restrictions, and inquiry status updates.
+- `npm run test:api:unit` — API unit tests passed.
+- `npm run test:api:e2e` — all 9 API end-to-end tests passed, covering
+  sign-in, tenant scoping, draft/publish visibility, role restrictions, and
+  inquiry status updates.
+- `npm run test:web` — web component and page tests passed, covering public
+  published content, inquiry submission, login, inbox status updates, and site
+  publishing.
+- `npm test` — all 19 tests passed across the API unit, API end-to-end, and web
+  suites.
 - `npm run db:migrate` and `npm run db:seed` — applied the migrations and
   seeded the demo tenant, staff account, and starter site profile.
 - `npm audit --omit=dev` — no production dependency advisories reported.
@@ -196,7 +203,31 @@ shipment operations. Before implementing those, confirm the open business rules
 in [freight-forwarding-SaaS.md](./freight-forwarding-SaaS.md), especially quote
 lanes/pricing, LCL allocation, customs responsibility, milestones/documents,
 and accounting requirements. Production OIDC, hosting, file storage, and
-public-form abuse controls also remain undecided or incomplete.
+public-form abuse controls also remain undecided or incomplete. CI and
+persistent test-result history are on the backlog, not currently configured.
+
+## Test suite commands
+
+Tests live alongside their owning workspace. API end-to-end tests use the
+separate local database `freight_forwarding_test`; the runner derives its
+connection settings from `apps/api/.env`, applies migrations, and seeds only
+that test database. It rejects non-local PostgreSQL URLs, so the development
+database is not modified by the end-to-end suite.
+
+- API unit tests:
+
+  `apps/api/src/**/*.spec.ts`
+
+- API end-to-end tests: `apps/api/test/**/*.e2e-spec.ts`
+- Web component/page tests: `apps/web/src/**/*.test.ts` and `*.test.tsx`
+
+From the repository root, run an individual suite with
+`npm run test:api:unit`, `npm run test:api:e2e`, or `npm run test:web`. Run
+everything with `npm test` or `npm run test:all`. The API end-to-end suite
+requires local PostgreSQL and the `freight_forwarding_test` database to exist.
+It applies migrations and seeds that database automatically; test records
+created by the suite are cleaned up afterward. It does not need the development
+database to be migrated or seeded first.
 
 ## Troubleshooting
 

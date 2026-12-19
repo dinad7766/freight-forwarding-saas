@@ -7,8 +7,8 @@ This is the working roadmap for the project. Before starting project work, revie
 ## Current status
 
 - **Project stage:** Local public microsite, inquiry capture, development-only staff sign-in, site copy editor, publish workflow, and inquiry inbox implemented; customer, shipment, document, and finance work remains.
-- **Repository status:** Website foundation and setup docs are pushed through `57fe10d`. The subsequent staff-authentication, site-editor, and inquiry-inbox work is committed locally but has not been pushed.
-- **Implemented slice:** Responsive Next.js public microsite preview, validated inquiry form/API, PostgreSQL persistence, local-only staff login with hashed demo credentials and tenant membership, company-admin site editing with separate draft/published content, and tenant-scoped inquiry viewing/status updates. Production OIDC, account administration, image uploads, and production controls are not implemented.
+- **Repository status:** Website foundation and setup docs are pushed through `57fe10d`. Staff authentication, site editing, and the inquiry inbox are committed locally in `728225c` but have not been pushed; the new automated test-suite additions are currently uncommitted.
+- **Implemented slice:** Responsive Next.js public microsite preview, validated inquiry form/API, PostgreSQL persistence, local-only staff login with hashed demo credentials and tenant membership, company-admin site editing with separate draft/published content, and tenant-scoped inquiry viewing/status updates. API unit/end-to-end and web component/page test suites are available through `npm test`. Production OIDC, account administration, image uploads, and production controls are not implemented.
 - **Current database schema:** `public.tenants`, `public.app_users`, `public.memberships`, `public.inquiries`, `public.site_profiles`, and Prisma's `public._prisma_migrations`. The demo `transbest` tenant and local demo admin are seeded; customer, quote, shipment, document, and finance tables do not exist yet.
 - **Database inspection:** Local PostgreSQL can be inspected with `psql` or the PostgreSQL extension in VS Code. Configure `localhost:5432`, database `freight_forwarding_dev`, user `digambardabade`, and the extension's `No Password` authentication; application tables are under `Schemas > public > Tables`.
 - **Responsive status:** The microsite has responsive CSS for narrow/mobile viewports. Browser smoke testing has passed, but physical iOS/Android device testing has not been done.
@@ -17,7 +17,7 @@ This is the working roadmap for the project. Before starting project work, revie
 - **Tenant database strategy:** Hybrid selected: shared PostgreSQL with tenant isolation by default; dedicated databases/clusters for tenants that require them.
 - **Product direction:** Build a multi-tenant SaaS product with an editable public company microsite for each tenant; Transbest India is the first tenant, not a one-off hardcoded deployment.
 - **Technology choices:** Foundation selected and scaffolded with Next.js/React/TypeScript, NestJS/TypeScript, PostgreSQL, Prisma, and npm workspaces. Hosting, identity provider, file storage, and accounting requirements remain open.
-- **Local environment:** Node.js 24.24.0 is installed user-locally; Postgres.app with PostgreSQL 18.7 is installed under the user's Applications folder and running locally. Docker is not installed.
+- **Local environment:** Node.js 24.24.0 is installed user-locally; Postgres.app with PostgreSQL 18.7 is installed under the user's Applications folder and running locally. The end-to-end suite uses a separate `freight_forwarding_test` database. Docker is not installed.
 - **Next milestone:** Confirm the remaining customer/quote workflow requirements, then implement customer and quote workflows before shipment operations. Finance rules and production identity/hosting/storage need user decisions.
 
 ## Product goal
@@ -445,7 +445,7 @@ The local environment is intended to reproduce the important system boundaries w
 - Run PostgreSQL locally on `localhost:5432` using Docker Compose when available; until then, use Postgres.app on this Mac. The migrations and seed create the demo Transbest tenant, local staff membership, and starter site profile; customer, quote, shipment, customs, and ledger data will be added with their respective modules.
 - Add a storage adapter when uploads are implemented: local-only file storage during initial development, then an S3-compatible service such as MinIO locally or managed object storage in production. Keep public site images separate from private shipment documents.
 - A development-only staff sign-in and seeded Transbest company-admin account are implemented. The sign-in endpoint is disabled in production; production identity still requires selecting and integrating an OIDC provider. Keep demo credentials in the ignored `.env` file and never use real customer data.
-- Test public pages, inquiry validation and persistence locally. The current API end-to-end suite covers sign-in, site draft/publish behavior, company-admin authorization, and tenant-scoped inquiry access/status changes. The initial microsite adapts its layout for narrow screens; physical-device and browser/device-matrix checks remain to be done. Staff conversion from inquiry to quote, FCL/LCL booking and consolidation, shared-cost allocation, customs responsibility, quote-to-shipment, authorized tracking, document permissions, and ledger/P&L tests follow as those modules are implemented.
+- Run `npm test` for API unit, API/PostgreSQL end-to-end, and web component/page test suites. The API end-to-end runner applies migrations and seeds the separate local `freight_forwarding_test` database, leaving the development database untouched. The current tests cover sign-in, site draft/publish behavior, company-admin authorization, tenant-scoped inquiry access/status changes, and key public/staff UI flows. The initial microsite adapts its layout for narrow screens; physical-device and browser/device-matrix checks remain to be done. CI is not configured yet. Staff conversion from inquiry to quote, FCL/LCL booking and consolidation, shared-cost allocation, customs responsibility, quote-to-shipment, authorized tracking, document permissions, and ledger/P&L tests follow as those modules are implemented.
 - Test the default tenant subdomain through a local host mapping only if host-based routing needs validation. Custom-domain DNS and production TLS must be tested in a deployed staging environment, not assumed to work on `localhost`.
 - Provide `.env.example`, migration/seed/reset instructions, and one documented command to start dependencies and the app. Keep local secrets in an ignored `.env` file.
 
@@ -488,13 +488,30 @@ Each release should pass unit and integration tests, tenant-isolation tests, and
 - [ ] Select hosting/data residency and file storage.
 - [x] Scaffold the initial web/API apps and establish local development instructions.
 - [x] Add the initial database migration, demo tenant seed, and focused API tests.
-- [ ] Set up CI and broader automated test coverage.
+- [x] Add baseline API unit/end-to-end and web component/page tests with one root `npm test` command.
+- [ ] **Backlog:** Set up GitHub Actions CI, publish JUnit/test reports as
+      run artifacts, retain failure history, and expand automated coverage with
+      every business module.
 - [x] Add local-development staff sign-in, tenant membership, and an initial company-admin role.
 - [ ] Select and integrate production OIDC authentication, user administration, and granular role permissions.
 - [ ] Enforce and test tenant isolation.
 - [ ] Add an audit trail for important business changes.
 
 **Exit criteria:** Users can securely sign in to an organization, and automated checks run for changes.
+
+## Test policy for remaining development
+
+Add focused tests in the same change as each feature; do not defer tests until
+the end of a phase. For each new module, cover its business rules and invalid
+inputs with unit tests, persistence/API behavior and authorization with
+end-to-end tests, and important user interactions with web tests. Include
+positive, validation/error, role/permission, and cross-tenant cases where they
+apply. Run the relevant suite while developing. Before marking a roadmap item
+complete, run `npm test`, `npm run build`, and `npm run lint`. Keep all
+end-to-end test data in the isolated local test database.
+
+The test runner currently prints results to the terminal. CI, retained reports,
+and historical failure tracking are explicitly deferred backlog items.
 
 ### Phase 2 — Public microsite and inquiry capture
 
@@ -509,6 +526,9 @@ Each release should pass unit and integration tests, tenant-isolation tests, and
 - [ ] Add quote-request forms and resolve tenants from verified public hosts.
 - [x] Show inquiries in a tenant-scoped staff inbox and allow staff to update inquiry status. Assignment and notifications remain unimplemented.
 - [ ] Add spam controls, rate limits, privacy-conscious field collection, and inquiry status/assignment.
+- [ ] Add tests for quote-request validation, verified-host tenant routing,
+      form abuse controls, and inbox assignment/notifications as those features
+      are implemented.
 
 **Exit criteria:** A tenant administrator can publish and update the public microsite, and a visitor's inquiry is saved to the correct tenant and visible to authorized staff.
 
@@ -529,6 +549,9 @@ Each release should pass unit and integration tests, tenant-isolation tests, and
 - [ ] Upload, view, and organize shipment documents.
 - [ ] Add customer portal access with customer-specific membership and customer-visible milestones.
 - [ ] Test the end-to-end inquiry-to-quote-to-shipment workflow and tenant/customer access boundaries.
+- [ ] Add focused API, UI, and end-to-end tests for customer/quote rules,
+      shipment operations, customs responsibility, document visibility, and
+      customer-specific tenant authorization.
 
 **Exit criteria:** Staff can turn an inquiry into an accepted quote and shipment, manage import/export FCL/LCL bookings and consolidations, track customs responsibility, update milestones, allocate shared charges, and safely share the permitted status and documents with the correct customer.
 
@@ -541,6 +564,8 @@ Each release should pass unit and integration tests, tenant-isolation tests, and
 - [ ] Display shipment margin separately from company-wide P&L.
 - [ ] Support the agreed currency-conversion and reporting-date rules.
 - [ ] Test financial invariants, role permissions, and tenant data isolation.
+- [ ] Add report-level tests against accountant-reviewed sample transactions
+      and expected shipment-margin/P&L results.
 
 **Exit criteria:** Finance can verify shipment margin and ledger-backed P&L against accountant-reviewed examples; customers and operations users cannot access financial data outside their permissions.
 
@@ -551,6 +576,8 @@ Each release should pass unit and integration tests, tenant-isolation tests, and
 - [ ] Evaluate carrier tracking and accounting integrations based on pilot feedback.
 - [ ] Add SaaS tenant subscription plans and billing separately from each tenant's freight-forwarding ledger.
 - [ ] Make integration operations safe to retry and observable.
+- [ ] Test integration retries, failed/partial responses, idempotency, and
+      tenant boundaries.
 
 **Exit criteria:** The integrations selected for the pilot have documented behavior, error handling, and tests.
 
@@ -562,6 +589,8 @@ Each release should pass unit and integration tests, tenant-isolation tests, and
 - [ ] Add production monitoring and error reporting.
 - [ ] Review security, permissions, performance, and accessibility.
 - [ ] Document deployment, support, and operational procedures.
+- [ ] Run the complete automated suite and record manual/browser/device checks
+      for pilot acceptance.
 
 **Exit criteria:** Pilot users can complete the MVP workflow reliably, and the service has a tested operational recovery path.
 

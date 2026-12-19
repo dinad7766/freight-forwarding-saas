@@ -14,7 +14,11 @@
     "dev:api": "npm run start:dev --workspace @transbest/api",
     "build": "npm run build --workspace @transbest/web && npm run build --workspace @transbest/api",
     "lint": "npm run lint --workspace @transbest/web && npm run lint --workspace @transbest/api",
-    "test": "npm run test --workspace @transbest/api",
+    "test:api:unit": "npm run test --workspace @transbest/api",
+    "test:api:e2e": "npm run test:e2e --workspace @transbest/api",
+    "test:web": "npm run test --workspace @transbest/web",
+    "test:all": "npm run test:api:unit && npm run test:api:e2e && npm run test:web",
+    "test": "npm run test:all",
     "db:migrate": "npm run db:migrate --workspace @transbest/api",
     "db:seed": "npm run db:seed --workspace @transbest/api"
   }
