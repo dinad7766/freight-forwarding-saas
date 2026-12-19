@@ -58,17 +58,24 @@ privacy controls.
 
 ## Current scope
 
-- Application features are committed locally in `728225c` and have not been
-  pushed; the new automated test-suite additions are still uncommitted.
+- At the last check, `main` was clean and synced with `origin/main`; the latest
+  commits are `728225c` (staff tools and site publishing) and `0c60fa8` (test
+  suite and documentation).
 - Public single-tenant microsite preview with a quote-inquiry form.
 - API validation and PostgreSQL persistence for public inquiries.
 - Local-development-only staff sign-in and tenant membership.
 - Tenant-scoped staff inquiry inbox and inquiry status updates.
 - Company-admin website copy/service editing with draft and publish separation.
+- No analytics dashboard or report graphs are implemented yet.
 - Production identity, image uploads, custom domains, and tenant-admin user
   management are not implemented yet.
 - Replace the clearly labeled demo copy and styling with Transbest-approved
   business information, logo, and photos before publishing.
+
+The recommended next product slice is tenant-scoped customer records and
+staff-created quotes linked to inquiries. Start with manual quote line items;
+confirm currencies, pricing units, validity, and terms first. The roadmap
+describes the focused API, UI, and tenant-isolation tests to add with this work.
 
 ## Test suite
 

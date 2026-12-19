@@ -7,7 +7,7 @@ This is the working roadmap for the project. Before starting project work, revie
 ## Current status
 
 - **Project stage:** Local public microsite, inquiry capture, development-only staff sign-in, site copy editor, publish workflow, and inquiry inbox implemented; customer, shipment, document, and finance work remains.
-- **Repository status:** Website foundation and setup docs are pushed through `57fe10d`. Staff authentication, site editing, and the inquiry inbox are committed locally in `728225c` but have not been pushed; the new automated test-suite additions are currently uncommitted.
+- **Repository status:** At the last check, `main` was clean and synced with `origin/main`; the latest commits are `728225c` (staff tools and site publishing) and `0c60fa8` (test suite and documentation).
 - **Implemented slice:** Responsive Next.js public microsite preview, validated inquiry form/API, PostgreSQL persistence, local-only staff login with hashed demo credentials and tenant membership, company-admin site editing with separate draft/published content, and tenant-scoped inquiry viewing/status updates. API unit/end-to-end and web component/page test suites are available through `npm test`. Production OIDC, account administration, image uploads, and production controls are not implemented.
 - **Current database schema:** `public.tenants`, `public.app_users`, `public.memberships`, `public.inquiries`, `public.site_profiles`, and Prisma's `public._prisma_migrations`. The demo `transbest` tenant and local demo admin are seeded; customer, quote, shipment, document, and finance tables do not exist yet.
 - **Database inspection:** Local PostgreSQL can be inspected with `psql` or the PostgreSQL extension in VS Code. Configure `localhost:5432`, database `freight_forwarding_dev`, user `digambardabade`, and the extension's `No Password` authentication; application tables are under `Schemas > public > Tables`.
@@ -18,7 +18,7 @@ This is the working roadmap for the project. Before starting project work, revie
 - **Product direction:** Build a multi-tenant SaaS product with an editable public company microsite for each tenant; Transbest India is the first tenant, not a one-off hardcoded deployment.
 - **Technology choices:** Foundation selected and scaffolded with Next.js/React/TypeScript, NestJS/TypeScript, PostgreSQL, Prisma, and npm workspaces. Hosting, identity provider, file storage, and accounting requirements remain open.
 - **Local environment:** Node.js 24.24.0 is installed user-locally; Postgres.app with PostgreSQL 18.7 is installed under the user's Applications folder and running locally. The end-to-end suite uses a separate `freight_forwarding_test` database. Docker is not installed.
-- **Next milestone:** Confirm the remaining customer/quote workflow requirements, then implement customer and quote workflows before shipment operations. Finance rules and production identity/hosting/storage need user decisions.
+- **Next milestone:** Build the first customer-and-quote workflow: link an inquiry to a tenant customer, create a staff-managed quote with manual line items, and record the customer's decision. Keep automated rate management and shipment conversion out of this slice. Confirm currency, pricing units, quote validity, and terms before implementation. Then add shipment conversion as a follow-up. Finance rules and production identity/hosting/storage need user decisions.
 
 ## Product goal
 
@@ -552,6 +552,21 @@ and historical failure tracking are explicitly deferred backlog items.
 - [ ] Add focused API, UI, and end-to-end tests for customer/quote rules,
       shipment operations, customs responsibility, document visibility, and
       customer-specific tenant authorization.
+
+**Recommended first slice:** Implement tenant-scoped customer records, linking
+an inquiry to an existing or new customer, and staff-created quotes with manual
+line items. Preserve inquiry history and the accepted quote's commercial
+snapshot. Do not build automated rate calculation or quote-to-shipment
+conversion in this slice. Confirm supported currencies, pricing units, quote
+validity, and terms first.
+
+**Required tests for this slice:** Unit-test quote amount validation and
+calculation rules plus allowed status transitions. API end-to-end tests should
+cover customer and quote persistence, staff authorization, tenant isolation
+(including attempts to use another tenant's IDs), inquiry-history preservation,
+and acceptance without losing the quote snapshot. Web tests should cover
+linking/creating a customer from an inquiry and creating a quote through the
+decision flow. Use the isolated `freight_forwarding_test` database.
 
 **Exit criteria:** Staff can turn an inquiry into an accepted quote and shipment, manage import/export FCL/LCL bookings and consolidations, track customs responsibility, update milestones, allocate shared charges, and safely share the permitted status and documents with the correct customer.
 

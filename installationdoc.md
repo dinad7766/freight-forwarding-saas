@@ -16,10 +16,10 @@ application work completed so far. The general project roadmap is in
   `apps/api/.env`, which is ignored by Git; the shareable template is
   `apps/api/.env.example`.
 - Initial application code was committed as `e2d5ab5`
-  (`Build Transbest microsite foundation`), with setup documentation pushed in
-  `57fe10d`. Staff authentication, site editing, and the inquiry inbox have
-  since been committed locally as `728225c`; that commit has not been pushed.
-  The new automated test-suite additions are currently uncommitted.
+  (`Build Transbest microsite foundation`), with setup documentation in
+  `57fe10d`. At the last check, `main` was clean and synced with `origin/main`;
+  the latest commits are `728225c` (staff tools and site publishing) and
+  `0c60fa8` (test suite and documentation).
 - Local smoke checks have confirmed the web app and API respond. If the browser
   reports `ERR_CONNECTION_REFUSED`, start the servers using the commands below.
 
@@ -198,13 +198,21 @@ iPhone or Android device test has been completed yet.
 
 ## What comes next
 
-The next product milestone is customer and quote workflows, followed by
-shipment operations. Before implementing those, confirm the open business rules
-in [freight-forwarding-SaaS.md](./freight-forwarding-SaaS.md), especially quote
-lanes/pricing, LCL allocation, customs responsibility, milestones/documents,
-and accounting requirements. Production OIDC, hosting, file storage, and
-public-form abuse controls also remain undecided or incomplete. CI and
-persistent test-result history are on the backlog, not currently configured.
+The next recommended product slice is tenant-scoped customer records and
+staff-created quotes linked to inquiries. Start with manual quote line items,
+not automated rate calculations or shipment conversion. First confirm the
+supported currencies, pricing units, quote validity, and terms in
+[freight-forwarding-SaaS.md](./freight-forwarding-SaaS.md). Add unit tests for
+quote validation/calculation and status transitions; API end-to-end tests for
+persistence, staff permissions, cross-tenant access denial, and preserving
+inquiry history and accepted quote details; and web tests for the staff flow.
+Keep end-to-end data in `freight_forwarding_test`.
+
+Shipment operations follow this slice. LCL allocation, customs responsibility,
+milestones/documents, and accounting rules need confirmation before those
+features. Production OIDC, hosting, file storage, and public-form abuse
+controls also remain undecided or incomplete. CI and persistent test-result
+history are on the backlog, not currently configured.
 
 ## Test suite commands
 
