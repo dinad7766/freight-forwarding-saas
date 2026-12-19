@@ -15,6 +15,9 @@ application work completed so far. The general project roadmap is in
 - Workspace dependencies are installed. Local API settings are in
   `apps/api/.env`, which is ignored by Git; the shareable template is
   `apps/api/.env.example`.
+- Initial application code was committed as `e2d5ab5`
+  (`Build Transbest microsite foundation`); documentation tracks the current
+  setup and feature status.
 - The web and API development servers are currently running. If this setup is
   reopened later and the browser reports `ERR_CONNECTION_REFUSED`, start them
   using the commands below.
@@ -98,10 +101,52 @@ form stores submissions locally and does not send email. Use test information
 only; this demo does not yet have authentication, a staff inbox, rate limiting,
 or production privacy controls.
 
+There is no application login or staff password yet. This is a public website
+preview, not the staff dashboard.
+
+## Browse the database in VS Code
+
+The VS Code PostgreSQL extension can connect to the local server with:
+
+- Server: `localhost`
+- Port: `5432` (under **Advanced**)
+- Authentication type: **No Password**
+- Username: `digambardabade`
+- Database: `freight_forwarding_dev`
+- Connection name: for example, `Freight Forwarding Local`
+
+In the database explorer, expand
+`Freight Forwarding Local > Databases > freight_forwarding_dev > Schemas`.
+Expand `public > Tables`, not the `System` schema. Refresh the Tables node if
+the list is stale. The application tables are:
+
+- `tenants` — includes the seeded Transbest tenant.
+- `inquiries` — receives submissions from the local website form.
+- `_prisma_migrations` — records applied schema migrations.
+
+The `information_schema` and `System` entries are PostgreSQL metadata, not
+application business tables. In the VS Code query editor, run SQL queries such
+as:
+
+```sql
+SELECT slug, display_name FROM public.tenants;
+SELECT * FROM public.inquiries;
+```
+
+In a `psql` terminal, list application tables with:
+
+```text
+\dt public.*
+```
+
 The tenant website editor, logo/photo uploads, publication workflow, customer
 portal, shipment operations, and finance features have not been implemented.
 Confirm Transbest-approved copy, logo, photos, and contact details before
 publishing or presenting this as the company's live website.
+
+The site has responsive layout rules for mobile-sized screens. The browser
+smoke test verified the website and inquiry flow in a browser; no physical
+iPhone or Android device test has been completed yet.
 
 ## Checks already run
 

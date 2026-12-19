@@ -7,8 +7,11 @@ This is the working roadmap for the project. Before starting project work, revie
 ## Current status
 
 - **Project stage:** Initial local foundation implemented for the Transbest public website and inquiry capture; the staff editor, operations, and finance remain phased behind requirement validation.
-- **Repository status:** Application code and local setup documentation are in the working tree; no commits have been created.
-- **Implemented slice:** Next.js public microsite preview, validated inquiry form/API, PostgreSQL persistence, first migration, and a demo Transbest tenant seed. Authentication, staff inbox, content editor, uploads, and production controls are not implemented.
+- **Repository status:** Initial implementation committed as `e2d5ab5` (`Build Transbest microsite foundation`); documentation reflects the current implementation.
+- **Implemented slice:** Responsive Next.js public microsite preview, validated inquiry form/API, PostgreSQL persistence, first migration, and a demo Transbest tenant seed. Authentication/login, staff inbox, content editor, uploads, and production controls are not implemented.
+- **Current database schema:** `public.tenants`, `public.inquiries`, and Prisma's `public._prisma_migrations`. The demo `transbest` tenant is seeded; business tables for users/roles, customers, quotes, shipments, documents, and finance do not exist yet.
+- **Database inspection:** Local PostgreSQL can be inspected with `psql` or the PostgreSQL extension in VS Code. Configure `localhost:5432`, database `freight_forwarding_dev`, user `digambardabade`, and the extension's `No Password` authentication; application tables are under `Schemas > public > Tables`.
+- **Responsive status:** The microsite has responsive CSS for narrow/mobile viewports. Browser smoke testing has passed, but physical iOS/Android device testing has not been done.
 - **Initial customer:** Transbest India.
 - **Confirmed first operations scope:** Ocean imports and exports; both FCL and LCL; LCL consolidation may be handled by Transbest or a partner; customs/CHA service may be handled by Transbest or by the customer/requesting party.
 - **Tenant database strategy:** Hybrid selected: shared PostgreSQL with tenant isolation by default; dedicated databases/clusters for tenants that require them.
@@ -442,7 +445,7 @@ The local environment is intended to reproduce the important system boundaries w
 - Run PostgreSQL locally on `localhost:5432` using Docker Compose when available; until then, use Postgres.app on this Mac. The current migration and seed create the demo Transbest tenant; staff, shipment, quote, customs, and ledger samples will be added with their respective modules.
 - Add a storage adapter when uploads are implemented: local-only file storage during initial development, then an S3-compatible service such as MinIO locally or managed object storage in production. Keep public site images separate from private shipment documents.
 - Use a development-only sign-in/seed account that is disabled outside local development; production must use the selected OIDC provider. Do not commit credentials or real customer data.
-- Test public pages, inquiry validation and persistence locally. Staff conversion from inquiry to quote, FCL/LCL booking and consolidation, shared-cost allocation, customs responsibility, quote-to-shipment, authorized tracking, document permissions, and ledger/P&L tests follow as those modules are implemented.
+- Test public pages, inquiry validation and persistence locally. The initial microsite adapts its layout for narrow screens; physical-device and browser/device-matrix checks remain to be done. Staff conversion from inquiry to quote, FCL/LCL booking and consolidation, shared-cost allocation, customs responsibility, quote-to-shipment, authorized tracking, document permissions, and ledger/P&L tests follow as those modules are implemented.
 - Test the default tenant subdomain through a local host mapping only if host-based routing needs validation. Custom-domain DNS and production TLS must be tested in a deployed staging environment, not assumed to work on `localhost`.
 - Provide `.env.example`, migration/seed/reset instructions, and one documented command to start dependencies and the app. Keep local secrets in an ignored `.env` file.
 
@@ -496,6 +499,8 @@ Each release should pass unit and integration tests, tenant-isolation tests, and
 
 - [ ] Provision a tenant, initial administrator, default platform subdomain, and starter microsite.
 - [x] Build the initial public website preview and inquiry form using clearly marked demo content.
+- [x] Add responsive styling for mobile-sized viewports.
+- [ ] Validate the website on physical iOS and Android devices and the supported browser matrix.
 - [ ] Build a tenant editor for company name, logo, photos, services, and contact details.
 - [ ] Add draft/preview/publish controls and ensure unpublished content is not public.
 - [ ] Allow a tenant to verify and connect a custom domain to its public microsite; retain the platform URL as a fallback.
